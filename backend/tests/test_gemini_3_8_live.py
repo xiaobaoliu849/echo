@@ -124,6 +124,27 @@ class Gemini38LiveTests(unittest.TestCase):
         self.assertEqual(config.translation_config.target_language_code, "es")
         self.assertFalse(config.translation_config.echo_target_language)
 
+    def test_retired_google_live_models_are_filtered_and_silently_migrated(self):
+        from routers.settings import _is_retired_google_live_model
+        from services.realtime_constants import normalize_google_realtime_model
+
+        for retired in (
+            "gemini-3.8-live",
+            "gemini-3.8-live-extended-thinking",
+            "gemini-3.5-live-translate-preview",
+            "gemini-3.1-flash-live-preview",
+            "gemini-2.5-flash-native-audio-preview-12-2025",
+            "gemini-live-2.5-flash-native-audio",
+        ):
+            self.assertTrue(_is_retired_google_live_model(retired), retired)
+        for current in ("gemini-4-live", "gemini-4-live-translate", "gemini-3.5-transcribe-live", "gemini-2.5-flash"):
+            self.assertFalse(_is_retired_google_live_model(current), current)
+
+        self.assertEqual(normalize_google_realtime_model("gemini-3.8-live"), "gemini-4-live")
+        self.assertEqual(normalize_google_realtime_model("gemini-3.1-flash-live-preview"), "gemini-4-live")
+        self.assertEqual(normalize_google_realtime_model("gemini-3.5-live-translate-preview"), "gemini-4-live-translate")
+        self.assertEqual(normalize_google_realtime_model("gemini-4-live"), "gemini-4-live")
+
     def test_resolve_google_settings_preserves_models(self):
         cfg = self._config(api_keys={"google_api_key": "test-key"})
         service = RealtimeVoiceService(config=cfg)

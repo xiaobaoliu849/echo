@@ -49,12 +49,15 @@ describe("Gemini 4 Live & 3.8 Live models", () => {
 
     expect(models).toContain("gemini-4-live");
     expect(models).toContain("gemini-4-live-translate");
+    expect(models).not.toContain("gemini-3.8-live");
+    expect(models).not.toContain("gemini-3.1-flash-live-preview");
+    expect(models).not.toContain("gemini-2.5-flash-native-audio-preview-12-2025");
   });
 
   it("includes gemini-4-live and gemini-4-live-translate in AgentPlatform builtIns", () => {
     const models = resolveRealtimeModelOptions(AGENT_PLATFORM_PROVIDER, {
       [AGENT_PLATFORM_PROVIDER]: {
-        defaultModel: "gemini-live-2.5-flash-native-audio",
+        defaultModel: "gemini-4-live",
         availableModels: [],
         enabledModels: [],
       },
@@ -62,7 +65,7 @@ describe("Gemini 4 Live & 3.8 Live models", () => {
 
     expect(models).toContain("gemini-4-live");
     expect(models).toContain("gemini-4-live-translate");
-    expect(models).toContain("gemini-live-2.5-flash-native-audio");
+    expect(models).not.toContain("gemini-live-2.5-flash-native-audio");
   });
 
   it("recognizes self-deployed endpoints as realtime models under AgentPlatform", () => {
