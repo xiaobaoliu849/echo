@@ -102,11 +102,11 @@ describe("VoiceCallSettingsPopover", () => {
     });
     render(<VoiceCallSettingsPopover voiceChat={voiceChat} t={t} onOpenPal={onOpenPal} />);
     openPanel();
-    expect(screen.queryByText("Gemini 3.8 Live · Avatar")).not.toBeInTheDocument();
+    expect(screen.queryByText("Gemini 4 Live · Avatar")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("Agent Platform"));
-    fireEvent.mouseEnter(screen.getByText("Gemini 3.8 Live · Avatar"));
+    fireEvent.mouseEnter(screen.getByText("Gemini 4 Live · Avatar"));
     expect(document.querySelector(".vsVoiceLevel3Flyout")).toBeNull();
-    fireEvent.click(screen.getByText("Gemini 3.8 Live · Avatar"));
+    fireEvent.click(screen.getByText("Gemini 4 Live · Avatar"));
     expect(voiceChat.onProviderChange).toHaveBeenCalledWith("AgentPlatform");
     expect(voiceChat.onModelChange).toHaveBeenCalledWith("gemini-3.8-live");
     expect(voiceChat.onAvatarEnabledChange).toHaveBeenCalledWith(true);

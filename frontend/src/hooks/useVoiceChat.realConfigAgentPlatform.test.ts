@@ -60,7 +60,7 @@ const REAL_CATALOG: Record<string, {
   // NOTE: no AgentPlatform key — matches the real config.json.
 };
 
-const TARGET_MODEL = "gemini-3.5-live-translate-preview";
+const TARGET_MODEL = "gemini-4-live-translate";
 const AGENT_PLATFORM_DEFAULT = "gemini-live-2.5-flash-native-audio";
 
 function useAppWiring() {
@@ -88,7 +88,7 @@ describe("AgentPlatform selection with the real (AgentPlatform-less) model catal
     ensureEverMemConversationGroupIdMock.mockResolvedValue("voice-group-test");
   });
 
-  it("keeps gemini-3.5-live-translate-preview after VoiceCallSettingsPopover.commitProviderModel", async () => {
+  it("keeps gemini-4-live-translate after VoiceCallSettingsPopover.commitProviderModel", async () => {
     const { result } = renderHook(() => useAppWiring());
 
     // Faithful replay of VoiceCallSettingsPopover.commitProviderModel(), which

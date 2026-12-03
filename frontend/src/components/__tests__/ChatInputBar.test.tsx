@@ -24,15 +24,15 @@ describe("ChatInputBar", () => {
     render(<Composer />);
     fireEvent.click(screen.getByTitle("通话设置"));
     fireEvent.click(screen.getByText("Agent Platform"));
-    fireEvent.click(screen.getByText("Gemini 3.8 Live · Avatar"));
+    fireEvent.click(screen.getByText("Gemini 4 Live · Avatar"));
     expect(screen.getByLabelText("音色")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("音色"), { target: { value: "Kore" } });
     fireEvent.change(screen.getByLabelText("口音"), { target: { value: "en-GB" } });
     fireEvent.click(screen.getByText("完成"));
-    expect(screen.getByTitle("通话设置")).toHaveTextContent("Gemini 3.8 Live · Avatar · Ben");
+    expect(screen.getByTitle("通话设置")).toHaveTextContent("Gemini 4 Live · Avatar · Ben");
     expect(screen.getByTitle("通话设置")).toHaveTextContent("Kore");
     expect(document.querySelector(".vsLiveAvatarPlayer")).toBeNull();
-    expect(chat.onModelChoiceChange).toHaveBeenCalledWith("AgentPlatform\u001fgemini-3.8-live");
+    expect(chat.onModelChoiceChange).toHaveBeenCalledWith("AgentPlatform\u001fgemini-4-live");
     expect(onOpenPal).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTitle("通话设置"));
@@ -66,10 +66,10 @@ describe("ChatInputBar", () => {
     const chat = createChatController();
     const { rerender } = render(<ChatInputBar voiceChat={voiceChat} chat={chat} />);
     expect(document.querySelector(".vsLiveAvatarPlayer")).toBeNull();
-    expect(document.querySelector(".vsVoiceReadOnlyChip")).toHaveTextContent("Gemini 3.8 Live · Avatar · Leo · Kore");
+    expect(document.querySelector(".vsVoiceReadOnlyChip")).toHaveTextContent("Gemini 4 Live · Avatar · Leo · Kore");
     rerender(<ChatInputBar voiceChat={{ ...voiceChat, voiceChatRecording: false, voiceChatConnected: false }} chat={chat} />);
     expect(document.querySelector(".vsLiveAvatarPlayer")).toBeNull();
-    expect(screen.getByTitle("通话设置")).toHaveTextContent("Gemini 3.8 Live · Avatar · Leo · Kore");
+    expect(screen.getByTitle("通话设置")).toHaveTextContent("Gemini 4 Live · Avatar · Leo · Kore");
   });
   beforeEach(() => {
     vi.restoreAllMocks();

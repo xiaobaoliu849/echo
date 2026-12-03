@@ -2256,7 +2256,7 @@ describe("useVoiceChat", () => {
       preferredProvider: "Google", preferredModel: "gemini-3.8-live-avatar",
     }));
     expect(result.current.voiceChatProvider).toBe("AgentPlatform");
-    expect(result.current.voiceChatModel).toBe("gemini-3.8-live");
+    expect(result.current.voiceChatModel).toBe("gemini-4-live");
     expect(result.current.voiceChatLiveAvatar).toBe(true);
   });
 

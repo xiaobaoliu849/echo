@@ -7,8 +7,11 @@ from pathlib import Path
 from google.genai import types
 from services.config_loader import BackendConfig
 from services.realtime_constants import (
+    GEMINI_4_LIVE_MODEL,
+    GEMINI_4_LIVE_TRANSLATE_MODEL,
     GEMINI_3_8_LIVE_MODEL,
     GEMINI_3_8_LIVE_EXTENDED_THINKING_MODEL,
+    _is_google_live_translate_model,
     _is_google_realtime_model,
     _is_google_thinking_realtime_model,
     resolve_google_accent_instruction,
@@ -33,8 +36,15 @@ class Gemini38LiveTests(unittest.TestCase):
         return cfg
 
     def test_model_identifiers_and_classification(self):
+        self.assertEqual(GEMINI_4_LIVE_MODEL, "gemini-4-live")
+        self.assertEqual(GEMINI_4_LIVE_TRANSLATE_MODEL, "gemini-4-live-translate")
         self.assertEqual(GEMINI_3_8_LIVE_MODEL, "gemini-3.8-live")
         self.assertEqual(GEMINI_3_8_LIVE_EXTENDED_THINKING_MODEL, "gemini-3.8-live-extended-thinking")
+
+        self.assertTrue(_is_google_realtime_model(GEMINI_4_LIVE_MODEL))
+        self.assertTrue(_is_google_realtime_model(GEMINI_4_LIVE_TRANSLATE_MODEL))
+        self.assertTrue(_is_google_live_translate_model(GEMINI_4_LIVE_TRANSLATE_MODEL))
+        self.assertFalse(_is_google_thinking_realtime_model(GEMINI_4_LIVE_MODEL))
 
         self.assertTrue(_is_google_realtime_model(GEMINI_3_8_LIVE_MODEL))
         self.assertTrue(_is_google_realtime_model(GEMINI_3_8_LIVE_EXTENDED_THINKING_MODEL))
@@ -102,11 +112,17 @@ class Gemini38LiveTests(unittest.TestCase):
         self.assertEqual(settings["sa_file"], "C:/credentials/test.json")
         self.assertEqual(settings["project_id"], "my-project")
 
-    def test_settings_supplements_include_gemini_3_8_live(self):
-        self.assertIn("gemini-3.8-live", GOOGLE_MODEL_LIST_SUPPLEMENTS)
-        self.assertIn("gemini-3.8-live-extended-thinking", GOOGLE_MODEL_LIST_SUPPLEMENTS)
-        self.assertIn("gemini-3.8-live", AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS)
-        self.assertIn("gemini-3.8-live-extended-thinking", AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS)
+    def test_settings_supplements_include_gemini_4_live_and_translate(self):
+        self.assertIn("gemini-4-live", GOOGLE_MODEL_LIST_SUPPLEMENTS)
+        self.assertIn("gemini-4-live-translate", GOOGLE_MODEL_LIST_SUPPLEMENTS)
+        self.assertIn("gemini-4-live", AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS)
+        self.assertIn("gemini-4-live-translate", AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS)
+
+    def test_live_translate_config_builds_translation_config(self):
+        config = RealtimeVoiceService._build_live_translate_config("es", False)
+        self.assertEqual(config.response_modalities, [types.Modality.AUDIO])
+        self.assertEqual(config.translation_config.target_language_code, "es")
+        self.assertFalse(config.translation_config.echo_target_language)
 
     def test_resolve_google_settings_preserves_models(self):
         cfg = self._config(api_keys={"google_api_key": "test-key"})
