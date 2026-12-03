@@ -63,6 +63,7 @@ from .realtime_constants import (
     _is_google_thinking_realtime_model,
     _is_google_public_rest_base_url,
     _merge_streaming_text,
+    normalize_google_realtime_model,
     resolve_agent_platform_service_account_file,
     resolve_google_accent_instruction,
 )
@@ -1377,10 +1378,9 @@ class GoogleRealtimeMixin:
             else self._build_live_config(voice, instructions, model=settings["model"], avatar_name=avatar_name)
         )
 
-        # Gemini 4 Live unifies fast dialogue and thinking on a single endpoint.
-        live_model = settings["model"]
-        if live_model == "gemini-4-live-extended-thinking":
-            live_model = GEMINI_4_LIVE_MODEL
+        # Gemini 4 Live unifies fast dialogue and thinking on a single endpoint
+        # and silently migrates retired Google Live model IDs.
+        live_model = normalize_google_realtime_model(settings["model"])
         if is_vertex:
             if live_model.startswith("endpoints/"):
                 gcp_project = (
@@ -1494,7 +1494,7 @@ class GoogleRealtimeMixin:
                 error_msg = (
                     f"Google 实时会话启动失败：Google Agent Platform 暂不支持直接以「{settings['model']}」作为公共模型调用。"
                     "如果该模型在 Model Garden 中属于自部署（Self-deployed）模式，请在模型选择/输入中填入您部署成功的 Endpoint 资源名称（如 projects/.../locations/.../endpoints/...）；"
-                    "如需使用开箱即用的实时语音模型，请选择「gemini-live-2.5-flash-native-audio」或将供应商切换为「Google」(AI Studio)。"
+                    "如需使用开箱即用的实时语音模型，请选择「gemini-4-live」或将供应商切换为「Google」(AI Studio)。"
                 )
             elif "translation_config parameter is only supported" in error_text:
                 error_msg = (

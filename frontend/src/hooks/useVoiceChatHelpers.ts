@@ -83,8 +83,8 @@ export const VERCEL_GEMINI_3_8_LIVE_THINKING = "google/gemini-3.8-live-extended-
 export const GOOGLE_FLASH_LIVE_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025";
 export const GOOGLE_LIVE_TRANSLATE_MODEL = "gemini-4-live-translate";
 export const AGENT_PLATFORM_FLASH_LIVE_MODEL = "gemini-live-2.5-flash-native-audio";
-export const DEFAULT_GOOGLE_MODEL = GOOGLE_FLASH_LIVE_MODEL;
-export const DEFAULT_AGENT_PLATFORM_MODEL = AGENT_PLATFORM_FLASH_LIVE_MODEL;
+export const DEFAULT_GOOGLE_MODEL = GOOGLE_4_LIVE_MODEL;
+export const DEFAULT_AGENT_PLATFORM_MODEL = GOOGLE_4_LIVE_MODEL;
 
 // 旧 provider key → canonical key（后端同样接受旧 key，前端边界处归一化）。
 const LEGACY_PROVIDER_ALIASES: Record<string, string> = {
@@ -959,16 +959,13 @@ export function resolveRealtimeModelOptions(
   const googleBuiltIns = provider === GOOGLE_PROVIDER
     ? [
         GOOGLE_4_LIVE_MODEL,
-        "gemini-3.1-flash-live-preview",
         GOOGLE_LIVE_TRANSLATE_MODEL,
         "gemini-3.5-transcribe-live",
-        "gemini-2.5-flash-native-audio-preview-12-2025",
       ]
     : [];
   const agentPlatformBuiltIns = provider === AGENT_PLATFORM_PROVIDER
     ? [
         GOOGLE_4_LIVE_MODEL,
-        "gemini-live-2.5-flash-native-audio",
         GOOGLE_LIVE_TRANSLATE_MODEL,
         "gemini-3.5-transcribe-live",
       ]

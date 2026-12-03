@@ -14,7 +14,7 @@ from typing import Any
 # Default models / voices per provider
 # ---------------------------------------------------------------------------
 
-DEFAULT_GOOGLE_REALTIME_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025"
+DEFAULT_GOOGLE_REALTIME_MODEL = "gemini-4-live"
 GEMINI_4_LIVE_MODEL = "gemini-4-live"
 GEMINI_4_LIVE_TRANSLATE_MODEL = "gemini-4-live-translate"
 # Back-compat constants for saved 3.8 selections.
@@ -24,7 +24,7 @@ GOOGLE_MULTIMODAL_LIVE_MODELS = frozenset({
     GEMINI_3_8_LIVE_MODEL,
 })
 GEMINI_3_8_LIVE_EXTENDED_THINKING_MODEL = "gemini-3.8-live-extended-thinking"
-DEFAULT_AGENT_PLATFORM_REALTIME_MODEL = "gemini-live-2.5-flash-native-audio"
+DEFAULT_AGENT_PLATFORM_REALTIME_MODEL = "gemini-4-live"
 # Back-compat alias (Vertex AI 已更名为 Google Agent Platform)。
 DEFAULT_VERTEXAI_REALTIME_MODEL = DEFAULT_AGENT_PLATFORM_REALTIME_MODEL
 DEFAULT_GOOGLE_REALTIME_VOICE = "Puck"
@@ -427,6 +427,26 @@ def _is_vercel_realtime_model(model: str | None) -> bool:
 
 def _is_google_live_translate_model(model: str | None) -> bool:
     return "live-translate" in str(model or "").strip().lower()
+
+
+def normalize_google_realtime_model(model: str | None) -> str:
+    """Silently migrate retired Google Live model IDs to Gemini 4 Live."""
+    raw = str(model or "").strip()
+    low = raw.lower()
+    if low in {
+        "gemini-3.8-live",
+        "gemini-3.8-live-extended-thinking",
+        "gemini-4-live-extended-thinking",
+        "gemini-3.8-live-avatar",
+        "gemini-4-live-avatar",
+        "gemini-3.1-flash-live-preview",
+        "gemini-2.5-flash-native-audio-preview-12-2025",
+        "gemini-live-2.5-flash-native-audio",
+    }:
+        return GEMINI_4_LIVE_MODEL
+    if low == "gemini-3.5-live-translate-preview":
+        return GEMINI_4_LIVE_TRANSLATE_MODEL
+    return raw
 
 
 def _is_google_thinking_realtime_model(model: str | None) -> bool:

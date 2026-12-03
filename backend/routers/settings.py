@@ -104,6 +104,25 @@ async def get_settings() -> SettingsResponse:
                 # endpoint, which filters then appends DASHSCOPE_MODEL_LIST_SUPPLEMENTS.
                 # TTS supplements land in tts_available; chat/realtime ones in available.
                 _merge_dashscope_supplements(ds_entry)
+        # Drop retired Google Live models (2.5/3.1/3.5/3.8) from Google and
+        # AgentPlatform lists on every settings load and ensure Gemini 4 Live
+        # & Live Translate are present in available models.
+        for g_prov in ("Google", "AgentPlatform"):
+            g_entry = dm.get(g_prov) if isinstance(dm, dict) else None
+            if not isinstance(g_entry, dict):
+                continue
+            for list_key in ("available", "enabled"):
+                existing = g_entry.get(list_key)
+                if isinstance(existing, list):
+                    g_entry[list_key] = [
+                        item for item in existing
+                        if not _is_retired_google_live_model(str(item))
+                    ]
+            avail = g_entry.get("available")
+            if isinstance(avail, list):
+                for m in ("gemini-4-live", "gemini-4-live-translate"):
+                    if m not in avail:
+                        avail.append(m)
     except Exception:
         pass  # never let filter errors break settings load
 
@@ -221,7 +240,6 @@ GOOGLE_MODEL_LIST_SUPPLEMENTS = [
     # Realtime voice and live translation models
     "gemini-4-live",
     "gemini-4-live-translate",
-    "gemini-3.1-flash-live-preview",
     # Audio transcription models (Interactions API / Live API)
     "gemini-3.5-transcribe",
     "gemini-3.5-transcribe-live",
@@ -294,7 +312,6 @@ AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS = [
     "gemini-2.5-flash",
     "gemini-2.5-pro",
     # Realtime voice and live translation models (Live API)
-    "gemini-live-2.5-flash-native-audio",
     "gemini-4-live-translate",
     # Audio transcription models (Live API)
     "gemini-3.5-transcribe-live",
@@ -326,6 +343,22 @@ _RETIRED_DASHSCOPE_REALTIME_RES = (
 def _is_retired_dashscope_model(model_id: str) -> bool:
     low = str(model_id).strip().lower()
     return any(pattern.match(low) for pattern in _RETIRED_DASHSCOPE_REALTIME_RES)
+
+
+# Superseded Google Gemini Live models hidden from the UI picker (runtime still
+# silently migrates saved selections to gemini-4-live / gemini-4-live-translate).
+_RETIRED_GOOGLE_LIVE_RES = (
+    re.compile(r"^gemini-3\.8-live(?:$|-)", re.IGNORECASE),
+    re.compile(r"^gemini-3\.5-live-translate(?:$|-)", re.IGNORECASE),
+    re.compile(r"^gemini-3\.1-flash-live(?:$|-)", re.IGNORECASE),
+    re.compile(r"^gemini-2\.5-flash-native-audio(?:$|-)", re.IGNORECASE),
+    re.compile(r"^gemini-live-2\.5-flash-native-audio(?:$|-)", re.IGNORECASE),
+)
+
+
+def _is_retired_google_live_model(model_id: str) -> bool:
+    low = str(model_id).strip().lower()
+    return any(pattern.match(low) for pattern in _RETIRED_GOOGLE_LIVE_RES)
 
 
 def _filter_dashscope_models(model_ids: list[str]) -> list[str]:
@@ -764,6 +797,7 @@ async def fetch_models(provider: str, payload: FetchModelsRequest) -> FetchModel
                     model_ids.append(m)
 
         if provider == "Google":
+            model_ids = [m for m in model_ids if not _is_retired_google_live_model(m)]
             model_ids.extend(GOOGLE_MODEL_LIST_SUPPLEMENTS)
         elif provider == "DashScope":
             # Filter API response first, then append curated supplements.
