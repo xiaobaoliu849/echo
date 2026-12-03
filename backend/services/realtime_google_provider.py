@@ -56,6 +56,8 @@ from .realtime_constants import (
     BASE_REALTIME_INSTRUCTIONS,
     DEFAULT_GOOGLE_REALTIME_MODEL,
     DEFAULT_GOOGLE_REALTIME_VOICE,
+    GEMINI_4_LIVE_MODEL,
+    GOOGLE_MULTIMODAL_LIVE_MODELS,
     GOOGLE_REALTIME_VOICES,
     _is_google_live_translate_model,
     _is_google_thinking_realtime_model,
@@ -415,8 +417,8 @@ class GoogleRealtimeMixin:
                     latest_screen_frame = None
                     continue
                 if command_type == "screen_frame":
-                    if is_live_translate or str(model or "").split("/")[-1] != "gemini-3.8-live":
-                        await self._send_event(websocket, "input_rejected", input_type="screen", message="Screen sharing requires Gemini 3.8 Live / 屏幕共享需要 Gemini 3.8 Live。")
+                    if is_live_translate or str(model or "").split("/")[-1] not in GOOGLE_MULTIMODAL_LIVE_MODELS:
+                        await self._send_event(websocket, "input_rejected", input_type="screen", message="Screen sharing requires Gemini 4 Live / 屏幕共享需要 Gemini 4 Live。")
                         continue
                     now = time.monotonic()
                     if last_screen_frame_at is not None and now - last_screen_frame_at < 1.0:
@@ -1281,13 +1283,13 @@ class GoogleRealtimeMixin:
     ) -> None:
         settings = self._resolve_google_settings(model, provider=provider)
         # The legacy UI alias is migrated only on the Cloud route.
-        if settings["model"] == "gemini-3.8-live-avatar":
+        if settings["model"] in {"gemini-3.8-live-avatar", "gemini-4-live-avatar"}:
             avatar_name = avatar_name or "Ben"
-            settings["model"] = "gemini-3.8-live"
+            settings["model"] = GEMINI_4_LIVE_MODEL
         if avatar_name is not None:
             avatar_name = avatar_name.strip()
-            if settings["provider"] != "AgentPlatform" or settings["model"].split("/")[-1] != "gemini-3.8-live":
-                raise ValueError("Live Avatar requires Google Agent Platform / gemini-3.8-live. 请切换至 Google Agent Platform。")
+            if settings["provider"] != "AgentPlatform" or settings["model"].split("/")[-1] not in GOOGLE_MULTIMODAL_LIVE_MODELS:
+                raise ValueError("Live Avatar requires Google Agent Platform / gemini-4-live. 请切换至 Google Agent Platform。")
             if not avatar_name or len(avatar_name) > 80:
                 raise ValueError("Enter a prebuilt avatar name from Google Cloud Studio. 请填写预置分身名称。")
         # requested vs resolved makes a silent model fallback visible in the log
@@ -1322,8 +1324,8 @@ class GoogleRealtimeMixin:
             )
             has_sa = bool(sa_file)
         else:
-            client_http_opts = http_options if http_options.get("base_url") else None
-            client = genai.Client(api_key=api_key, http_options=client_http_opts)
+            # Official Gemini 4 Live / Live Translate docs require v1beta.
+            client = genai.Client(api_key=api_key, http_options=http_options)
 
         initial_memory_context = ""
         if not is_live_translate and memory_session._config.get_service() is not None:
@@ -1375,7 +1377,10 @@ class GoogleRealtimeMixin:
             else self._build_live_config(voice, instructions, model=settings["model"], avatar_name=avatar_name)
         )
 
+        # Gemini 4 Live unifies fast dialogue and thinking on a single endpoint.
         live_model = settings["model"]
+        if live_model == "gemini-4-live-extended-thinking":
+            live_model = GEMINI_4_LIVE_MODEL
         if is_vertex:
             if live_model.startswith("endpoints/"):
                 gcp_project = (

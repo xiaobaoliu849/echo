@@ -219,10 +219,9 @@ GOOGLE_MODEL_LIST_SUPPLEMENTS = [
     "gemini-2.5-flash",
     "gemini-2.5-pro",
     # Realtime voice and live translation models
-    "gemini-3.8-live",
-    "gemini-3.8-live-extended-thinking",
+    "gemini-4-live",
+    "gemini-4-live-translate",
     "gemini-3.1-flash-live-preview",
-    "gemini-3.5-live-translate-preview",
     # Audio transcription models (Interactions API / Live API)
     "gemini-3.5-transcribe",
     "gemini-3.5-transcribe-live",
@@ -286,8 +285,7 @@ VERCEL_TTS_MODEL_LIST_SUPPLEMENTS = [
     "google/gemini-3.8-flash-lite-tts",
 ]
 AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS = [
-    "gemini-3.8-live",
-    "gemini-3.8-live-extended-thinking",
+    "gemini-4-live",
     # Mainline and frontier text/multimodal models
     "gemini-3.8-flash",
     "gemini-3.7-flash",
@@ -297,7 +295,7 @@ AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS = [
     "gemini-2.5-pro",
     # Realtime voice and live translation models (Live API)
     "gemini-live-2.5-flash-native-audio",
-    "gemini-3.5-live-translate-preview",
+    "gemini-4-live-translate",
     # Audio transcription models (Live API)
     "gemini-3.5-transcribe-live",
 ]

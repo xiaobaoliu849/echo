@@ -15,7 +15,14 @@ from typing import Any
 # ---------------------------------------------------------------------------
 
 DEFAULT_GOOGLE_REALTIME_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025"
+GEMINI_4_LIVE_MODEL = "gemini-4-live"
+GEMINI_4_LIVE_TRANSLATE_MODEL = "gemini-4-live-translate"
+# Back-compat constants for saved 3.8 selections.
 GEMINI_3_8_LIVE_MODEL = "gemini-3.8-live"
+GOOGLE_MULTIMODAL_LIVE_MODELS = frozenset({
+    GEMINI_4_LIVE_MODEL,
+    GEMINI_3_8_LIVE_MODEL,
+})
 GEMINI_3_8_LIVE_EXTENDED_THINKING_MODEL = "gemini-3.8-live-extended-thinking"
 DEFAULT_AGENT_PLATFORM_REALTIME_MODEL = "gemini-live-2.5-flash-native-audio"
 # Back-compat alias (Vertex AI 已更名为 Google Agent Platform)。
