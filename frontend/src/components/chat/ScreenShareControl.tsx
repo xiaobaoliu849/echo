@@ -26,7 +26,7 @@ export default function ScreenShareControl({ voiceChat, compact = false, variant
   }, [capture?.stream]);
   if (!capture) return null;
   const vercelHint = t("Vercel 实时通话目前不支持屏幕输入。共享屏幕请选 Google Gemini API 或 Google Agent Platform。", "Vercel realtime currently does not accept screen input. Choose Google Gemini API or Google Agent Platform to share your screen.");
-  const vercelUnsupported = voiceChat.voiceChatProvider === "Vercel" && voiceChat.voiceChatModel.startsWith("google/gemini-3.8-live");
+  const vercelUnsupported = voiceChat.voiceChatProvider === "Vercel" && (voiceChat.voiceChatModel.startsWith("google/gemini-4-live") || voiceChat.voiceChatModel.startsWith("google/gemini-3.8-live"));
   if (vercelUnsupported && variant === "panel") {
     return <div className="vsComposerInlineHint">{vercelHint}</div>;
   }

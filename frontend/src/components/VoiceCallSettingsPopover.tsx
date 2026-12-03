@@ -169,7 +169,10 @@ export default function VoiceCallSettingsPopover({ voiceChat, chat, t, disabled 
           // The built-in catalog lists every model; the server refuses unsold ones.
           models = models.filter((item) => isHostedModelSold(item.model));
         }
-        models = models.flatMap((item) => supportsLiveAvatar(provider, item.model)
+        const avatarBaseModel =
+          models.find((item) => item.model.split("/").pop() === "gemini-4-live" && supportsLiveAvatar(provider, item.model))?.model ??
+          models.find((item) => supportsLiveAvatar(provider, item.model))?.model;
+        models = models.flatMap((item) => item.model === avatarBaseModel
           ? [item, { ...item, value: `${item.value}\u001favatar`, avatar: true }]
           : [item]);
         return {
@@ -620,7 +623,7 @@ export default function VoiceCallSettingsPopover({ voiceChat, chat, t, disabled 
                       type="button"
                       className={`vsVoiceSettingsRow${isSelectedModel ? " selected" : ""}`}
                       aria-current={isSelectedModel ? "true" : undefined}
-                      title={item.avatar ? "Gemini 3.8 Live · Avatar" : item.model}
+                      title={item.avatar ? "Gemini 4 Live · Avatar" : item.model}
                       onMouseEnter={() => {
                         setHoveredModel(item.model);
                         setHoveredAvatar(Boolean(item.avatar));
@@ -637,10 +640,10 @@ export default function VoiceCallSettingsPopover({ voiceChat, chat, t, disabled 
                       onClick={() => handleModelSelect(currentProviderGroup.provider, item.model, item.avatar)}
                     >
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
-                        <span className="vsVoiceSettingsRowLabel" title={item.avatar ? "Gemini 3.8 Live · Avatar" : item.model}>
+                        <span className="vsVoiceSettingsRowLabel" title={item.avatar ? "Gemini 4 Live · Avatar" : item.model}>
                           {currentProviderGroup.provider === TAVUS_PROVIDER
                             ? t("打开视频分身", "Open Video PAL")
-                            : item.avatar ? "Gemini 3.8 Live · Avatar"
+                            : item.avatar ? "Gemini 4 Live · Avatar"
                             : IS_HOSTED_BUILD ? HOSTED_MODEL_LABELS[item.model] || item.model
                             : item.model}
                         </span>

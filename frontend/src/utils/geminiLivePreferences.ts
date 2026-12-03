@@ -11,8 +11,9 @@ export const GEMINI_LIVE_ACCENTS = [
 ] as const;
 
 export function supportsGeminiAccent(provider: string, model: string): boolean {
+  const leaf = model.split("/").pop() ?? "";
   return ["google", "agentplatform", "vertexai"].includes(provider.toLowerCase()) &&
-    model.split("/").pop()?.startsWith("gemini-3.8-live") === true && !model.endsWith("-avatar");
+    (leaf === "gemini-4-live" || leaf.startsWith("gemini-3.8-live")) && !leaf.endsWith("-avatar");
 }
 
 export function supportsRealtimeAccent(provider: string, model: string): boolean {
@@ -20,5 +21,5 @@ export function supportsRealtimeAccent(provider: string, model: string): boolean
 }
 
 export function formatAvatarCallLabel(avatarName: string, voiceLabel: string, t: (zh: string, en: string) => string): string {
-  return `Gemini 3.8 Live · Avatar · ${avatarName.trim() || t("选择形象", "Choose avatar")} · ${voiceLabel}`;
+  return `Gemini 4 Live · Avatar · ${avatarName.trim() || t("选择形象", "Choose avatar")} · ${voiceLabel}`;
 }

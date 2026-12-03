@@ -358,7 +358,7 @@ export default function ProviderSettingsSection({ settings, footer }: Props) {
             </label>
             <div className="vsProviderInfoCallout">
               <div><strong>{t("Google Agent Platform（企业云专区）", "Google Agent Platform (Enterprise Cloud)")}</strong></div>
-              <div style={{ marginTop: 4 }}>{t("Live Avatar 需要 Google Cloud OAuth/ADC 或服务账号，不能使用 AI Studio API Key。区域选择 us-central1、us 或 eu，并启用项目 API、结算和 IAM 权限。选择 gemini-3.8-live 后，在聊天输入框开启 Live Avatar。自定义人脸需向 Google Cloud 客户团队申请。", "Live Avatar requires Cloud OAuth/ADC or a service account. An AI Studio API key cannot enable it. Use us-central1, us, or eu with project API, billing, and IAM access enabled. Select gemini-3.8-live, then enable Live Avatar in Chat. Request custom-face access from your Google Cloud account team.")}</div>
+              <div style={{ marginTop: 4 }}>{t("Live Avatar 需要 Google Cloud OAuth/ADC 或服务账号，不能使用 AI Studio API Key。区域选择 us-central1、us 或 eu，并启用项目 API、结算和 IAM 权限。选择 gemini-4-live 后，在聊天输入框开启 Live Avatar。自定义人脸需向 Google Cloud 客户团队申请。", "Live Avatar requires Cloud OAuth/ADC or a service account. An AI Studio API key cannot enable it. Use us-central1, us, or eu with project API, billing, and IAM access enabled. Select gemini-4-live, then enable Live Avatar in Chat. Request custom-face access from your Google Cloud account team.")}</div>
               <a href="https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/live-api/configure-live-avatars" target="_blank" rel="noreferrer">{t("Google 官方接入说明", "Google setup documentation")}</a>
             </div>
             </>

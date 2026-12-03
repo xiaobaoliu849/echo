@@ -122,13 +122,16 @@ export function formatModelHint(provider: string, model: string, t: (zh: string,
     return t("Gemini 3.8 深度思考实时", "Gemini 3.8 Extended Thinking");
   }
   if (normalized.includes("avatar")) {
-    return t("Gemini 3.8 实时视频分身", "Gemini 3.8 Live Avatar");
-  }
-  if (normalized.includes("3.8-live") || normalized.includes("3.8_live")) {
-    return t("Gemini 3.8 极速实时", "Gemini 3.8 Live");
+    return t("Gemini 4 实时视频分身", "Gemini 4 Live Avatar");
   }
   if (normalized.includes("live-translate") || normalized.includes("livetranslate")) {
     return t("实时翻译", "Live translate");
+  }
+  if (normalized.includes("4-live") || normalized.includes("4_live")) {
+    return t("Gemini 4 极速实时", "Gemini 4 Live");
+  }
+  if (normalized.includes("3.8-live") || normalized.includes("3.8_live")) {
+    return t("Gemini 3.8 极速实时", "Gemini 3.8 Live");
   }
   if (normalized.includes("qwen-audio")) {
     return t("Qwen-Audio 原生实时", "Qwen-Audio native");

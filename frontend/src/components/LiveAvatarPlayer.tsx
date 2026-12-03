@@ -255,7 +255,7 @@ export default function LiveAvatarPlayer({
             }`}
           />
           <span>{avatarName || "Ben"}</span>
-          <span className="vsAvatarModelLabel">Gemini 3.8 Live</span>
+          <span className="vsAvatarModelLabel">Gemini 4 Live</span>
           {duration != null && duration > 0 && (
             <span className="vsAvatarDurationBadge" title={t("通话时长", "Call Duration")}>{formatDuration(duration)}</span>
           )}

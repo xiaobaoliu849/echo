@@ -35,7 +35,7 @@ export default function LiveAvatarSettings({ voiceChat, t, onChangeModel, onDone
       <div className="vsAvatarPreferencesHeading">
         <div>
           <strong>{t("视频分身", "Live Avatar")}</strong>
-          <span>Gemini 3.8 Live</span>
+          <span>Gemini 4 Live</span>
         </div>
         <button type="button" className="vsAvatarTextButton" onClick={onChangeModel}>
           {t("切换模型", "Change model")}

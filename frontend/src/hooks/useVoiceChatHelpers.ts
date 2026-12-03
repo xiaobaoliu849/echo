@@ -68,18 +68,20 @@ export const MOSS_PROVIDER = "MOSS";
 export const STEPFUN_PROVIDER = "StepFun";
 export const VERCEL_PROVIDER = "Vercel";
 export const TAVUS_PROVIDER = "Tavus";
+export const GOOGLE_4_LIVE_MODEL = "gemini-4-live";
 export const GOOGLE_3_8_LIVE_MODEL = "gemini-3.8-live";
 export const GOOGLE_3_8_LIVE_THINKING_MODEL = "gemini-3.8-live-extended-thinking";
 // Legacy UI alias; never send this as a Google model ID.
 export const GOOGLE_3_8_LIVE_AVATAR_MODEL = "gemini-3.8-live-avatar";
 export function supportsLiveAvatar(provider: string, model: string): boolean {
+  const leaf = model.split("/").pop();
   return ["agentplatform", "vertexai"].includes(provider.toLowerCase()) &&
-    model.split("/").pop() === GOOGLE_3_8_LIVE_MODEL;
+    (leaf === GOOGLE_4_LIVE_MODEL || leaf === GOOGLE_3_8_LIVE_MODEL);
 }
 export const VERCEL_GEMINI_3_8_LIVE = "google/gemini-3.8-live";
 export const VERCEL_GEMINI_3_8_LIVE_THINKING = "google/gemini-3.8-live-extended-thinking";
 export const GOOGLE_FLASH_LIVE_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025";
-export const GOOGLE_LIVE_TRANSLATE_MODEL = "gemini-3.5-live-translate-preview";
+export const GOOGLE_LIVE_TRANSLATE_MODEL = "gemini-4-live-translate";
 export const AGENT_PLATFORM_FLASH_LIVE_MODEL = "gemini-live-2.5-flash-native-audio";
 export const DEFAULT_GOOGLE_MODEL = GOOGLE_FLASH_LIVE_MODEL;
 export const DEFAULT_AGENT_PLATFORM_MODEL = AGENT_PLATFORM_FLASH_LIVE_MODEL;
@@ -956,20 +958,18 @@ export function resolveRealtimeModelOptions(
     : resolveRealtimeFallbackModel(provider);
   const googleBuiltIns = provider === GOOGLE_PROVIDER
     ? [
-        "gemini-3.8-live",
-        "gemini-3.8-live-extended-thinking",
+        GOOGLE_4_LIVE_MODEL,
         "gemini-3.1-flash-live-preview",
-        "gemini-3.5-live-translate-preview",
+        GOOGLE_LIVE_TRANSLATE_MODEL,
         "gemini-3.5-transcribe-live",
         "gemini-2.5-flash-native-audio-preview-12-2025",
       ]
     : [];
   const agentPlatformBuiltIns = provider === AGENT_PLATFORM_PROVIDER
     ? [
-        "gemini-3.8-live",
-        "gemini-3.8-live-extended-thinking",
+        GOOGLE_4_LIVE_MODEL,
         "gemini-live-2.5-flash-native-audio",
-        "gemini-3.5-live-translate-preview",
+        GOOGLE_LIVE_TRANSLATE_MODEL,
         "gemini-3.5-transcribe-live",
       ]
     : [];

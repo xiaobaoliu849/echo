@@ -492,7 +492,7 @@ export default function useVoiceChat({
       // Recover persisted choices from the old fictitious AI Studio model.
       hasExplicitVoiceSelectionRef.current = true;
       setVoiceChatProvider(AGENT_PLATFORM_PROVIDER);
-      setVoiceChatModel("gemini-3.8-live");
+      setVoiceChatModel("gemini-4-live");
       setVoiceChatAvatarEnabled(true);
       return;
     }
