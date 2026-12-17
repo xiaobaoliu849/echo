@@ -10,10 +10,11 @@ screen while speaking, and an ordinary audio call can also see it.
 
 | Echo provider | Model | Voice | Screen input in Echo | Avatar output |
 | --- | --- | --- | --- | --- |
-| Google Gemini API | `gemini-3.8-live` | Yes | Yes | Use Google Agent Platform |
-| Google Agent Platform | `gemini-3.8-live` | Yes | Yes, including avatar calls | Yes, with Cloud access |
-| Vercel AI Gateway | `google/gemini-3.8-live` | Yes | Gateway realtime currently rejects image input | Not enabled by Echo |
-| Vercel AI Gateway | `google/gemini-3.8-live-extended-thinking` | Yes | Gateway realtime currently rejects image input | Not enabled by Echo |
+| Google Gemini API | `gemini-live-1` (default) / `gemini-4-live` | Yes | Yes | Use Google Agent Platform |
+| Google Gemini API | `gemini-live-duplex-1` (`v1beta` Live Interactions) | Yes (full-duplex) | Yes (1 FPS `input.video.append`) | Not supported on Duplex 1 |
+| Google Agent Platform | `gemini-live-1` / `gemini-3.8-live` | Yes | Yes, including avatar calls | Yes, with Cloud access |
+| Vercel AI Gateway | `google/gemini-live-1` / `google/gemini-live-duplex-1` | Yes | Gateway realtime currently rejects image input | Not enabled by Echo |
+| Vercel AI Gateway | `google/gemini-3.8-live` / `google/gemini-3.8-live-extended-thinking` | Yes | Gateway realtime currently rejects image input | Not enabled by Echo |
 
 Vercel's Gemini announcement mentions visual grounding, but its realtime
 documentation explicitly excludes image input. Echo follows that transport
@@ -31,7 +32,7 @@ Sources:
 
 ## Use it
 
-1. Select Google Gemini API or Google Agent Platform and `gemini-3.8-live`.
+1. Select Google Gemini API (`gemini-live-1` or `gemini-live-duplex-1`) or Google Agent Platform (`gemini-live-1` / `gemini-3.8-live`).
    Configure that provider's credentials in Settings. For an avatar, use the
    existing Cloud face/voice/accent settings described in
    [Gemini Live avatars](Gemini_Live_Avatars.md).

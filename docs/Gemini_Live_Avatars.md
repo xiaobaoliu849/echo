@@ -1,15 +1,10 @@
-# Gemini 3.8 Live avatars in Echo
+# Gemini Live avatars in Echo
 
-Verified against Google's documentation and regional Cloud handshakes on 2026-10-03.
+Verified against Google's documentation and regional Cloud handshakes (updated 2026-12-17).
 
 ## Choose the correct platform
 
-`gemini-3.8-live` supports ordinary audio conversations through both the Google
-Developer API (AI Studio) and Google Cloud. Avatar output is a Cloud capability:
-use Echo's **Google Agent Platform** provider. There is no separate
-`gemini-3.8-live-avatar` Google model. Echo now represents avatars as a session
-mode of the real model. Existing saved avatar aliases are recovered onto that
-Cloud mode. Ordinary AI Studio voice calls remain available.
+`gemini-live-1` (and `gemini-3.8-live` on Google Cloud Vertex AI regions where `gemini-live-1` is not yet enabled as a publisher endpoint) supports ordinary audio conversations through both the Google Developer API (AI Studio) and Google Cloud. Avatar output is a Cloud capability: use Echo's **Google Agent Platform** provider (`gemini-live-duplex-1` runs on the AI Studio `v1beta` Live Interactions API and does not support Live Avatar). There is no separate `gemini-3.8-live-avatar` Google model. Echo represents avatars as a session mode of the real model. Existing saved avatar aliases are recovered onto that Cloud mode. Ordinary AI Studio voice calls remain available.
 
 Sources: [Cloud avatar setup](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/live-api/configure-live-avatars),
 [Developer API model](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live).
@@ -43,7 +38,7 @@ Sources: [Cloud model availability](https://docs.cloud.google.com/gemini-enterpr
 ## Start an avatar conversation
 
 1. In Chat's call settings/model picker choose **Google Agent Platform →
-   Gemini 3.8 Live · Avatar**. Chat stays open and a compact settings panel
+   Gemini Live 1 · Avatar**. Chat stays open and a compact settings panel
    offers **Avatar**, **Voice**, and **Accent** together.
 2. Choose from the prebuilt stock avatars (**Ben**, **Leo**, **Kai**, **Jay**,
    **Paul**, **Sam**, **Ingrid**, **Kira**, **Vera**, **Carmen**, **Piper**)
