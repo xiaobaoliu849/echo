@@ -113,8 +113,12 @@ class Gemini38LiveTests(unittest.TestCase):
         self.assertEqual(settings["project_id"], "my-project")
 
     def test_settings_supplements_include_gemini_4_live_and_translate(self):
+        self.assertIn("gemini-live-1", GOOGLE_MODEL_LIST_SUPPLEMENTS)
+        self.assertIn("gemini-live-duplex-1", GOOGLE_MODEL_LIST_SUPPLEMENTS)
         self.assertIn("gemini-4-live", GOOGLE_MODEL_LIST_SUPPLEMENTS)
         self.assertIn("gemini-4-live-translate", GOOGLE_MODEL_LIST_SUPPLEMENTS)
+        self.assertIn("gemini-live-1", AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS)
+        self.assertIn("gemini-3.8-live", AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS)
         self.assertIn("gemini-4-live", AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS)
         self.assertIn("gemini-4-live-translate", AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS)
 
@@ -137,13 +141,25 @@ class Gemini38LiveTests(unittest.TestCase):
             "gemini-live-2.5-flash-native-audio",
         ):
             self.assertTrue(_is_retired_google_live_model(retired), retired)
-        for current in ("gemini-4-live", "gemini-4-live-translate", "gemini-3.5-transcribe-live", "gemini-2.5-flash"):
+        for current in (
+            "gemini-live-1",
+            "gemini-live-duplex-1",
+            "gemini-4-live",
+            "gemini-4-live-translate",
+            "gemini-transcribe-live-1",
+            "gemini-3.5-transcribe-live",
+            "gemini-2.5-flash",
+        ):
             self.assertFalse(_is_retired_google_live_model(current), current)
+        self.assertFalse(_is_retired_google_live_model("gemini-3.8-live", provider="AgentPlatform"))
 
-        self.assertEqual(normalize_google_realtime_model("gemini-3.8-live"), "gemini-4-live")
-        self.assertEqual(normalize_google_realtime_model("gemini-3.1-flash-live-preview"), "gemini-4-live")
+        self.assertEqual(normalize_google_realtime_model("gemini-3.8-live"), "gemini-live-1")
+        self.assertEqual(normalize_google_realtime_model("gemini-3.8-live", provider="AgentPlatform"), "gemini-3.8-live")
+        self.assertEqual(normalize_google_realtime_model("gemini-3.1-flash-live-preview"), "gemini-live-1")
         self.assertEqual(normalize_google_realtime_model("gemini-3.5-live-translate-preview"), "gemini-4-live-translate")
         self.assertEqual(normalize_google_realtime_model("gemini-4-live"), "gemini-4-live")
+        self.assertEqual(normalize_google_realtime_model("gemini-live-1"), "gemini-live-1")
+        self.assertEqual(normalize_google_realtime_model("gemini-live-duplex-1"), "gemini-live-duplex-1")
 
     def test_resolve_google_settings_preserves_models(self):
         cfg = self._config(api_keys={"google_api_key": "test-key"})

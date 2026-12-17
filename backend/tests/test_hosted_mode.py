@@ -665,7 +665,7 @@ class HostedApiTests(unittest.TestCase):
                 second = ws.receive_json()
         # A blank model is pinned to the first sold Gemini model, never the
         # provider's own default.
-        self.assertEqual(captured["model"], "google/gemini-3.8-live")
+        self.assertEqual(captured["model"], "google/gemini-live-1")
         types = {first["type"], second["type"]}
         self.assertEqual(types, {"billing", "assistant_text"})
         # The handler bills the tail after the socket closes; give it a moment.
@@ -676,7 +676,7 @@ class HostedApiTests(unittest.TestCase):
         while not ledger and time.monotonic() < deadline:
             time.sleep(0.05)
             ledger = self.billing.usage_by_model()
-        self.assertEqual(ledger[0]["model"], "google/gemini-3.8-live")
+        self.assertEqual(ledger[0]["model"], "google/gemini-live-1")
         self.assertLess(self.billing.get_balance(USER[0]), 600)
 
 

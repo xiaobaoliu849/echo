@@ -26,6 +26,7 @@ import asyncio
 import base64
 import json
 import logging
+import time
 from typing import Any
 
 import httpx
@@ -39,8 +40,16 @@ from .realtime_constants import (
     GOOGLE_REALTIME_VOICES,
     VERCEL_GATEWAY_BASE_URL,
     VERCEL_REALTIME_VOICES,
+    _is_google_duplex_realtime_model,
     _is_google_thinking_realtime_model,
     _is_vercel_realtime_model,
+)
+from .realtime_google_duplex_provider import (
+    DUPLEX_DISCRETE_INPUT_REJECTED_MESSAGE,
+    DUPLEX_KEEPALIVE_IDLE_THRESHOLD_S,
+    DUPLEX_KEEPALIVE_INTERVAL_S,
+    DUPLEX_KEEPALIVE_PCM_B64,
+    DuplexAudioSpeechGate,
 )
 from .interruption_classifier import InterruptionClassifier, InterruptionDecisionCoordinator, InterruptionIntent
 from .realtime_memory_session import RealtimeMemorySession
@@ -65,7 +74,11 @@ GATEWAY_AUTH_SUBPROTOCOL_PREFIX = "ai-gateway-auth."
 # not in a task-local variable.
 
 def _new_vercel_session_state() -> dict[str, Any]:
-    return {"response_active": False}
+    return {
+        "response_active": False,
+        "closed": False,
+        "last_audio_sent_at": time.monotonic(),
+    }
 
 # Vercel-only audio parameters. Other providers keep their own formats; this
 # resampling exists solely because the Gateway enforces input rate >= 24000
@@ -213,10 +226,12 @@ class VercelRealtimeMixin:
     ) -> None:
         interruption = interruption or InterruptionDecisionCoordinator()
         state = state if state is not None else _new_vercel_session_state()
+        is_duplex = _is_google_duplex_realtime_model(model)
         while True:
             message = await websocket.receive()
             message_type = message.get("type")
             if message_type == "websocket.disconnect":
+                state["closed"] = True
                 break
 
             text_data = message.get("text")
@@ -240,6 +255,14 @@ class VercelRealtimeMixin:
                     # Local RMS energy hints must not duck/buffer output.
                     continue
                 if command_type in {"text_input", "media_input"}:
+                    if is_duplex:
+                        await self._send_event(
+                            websocket,
+                            "input_rejected",
+                            input_type="text" if command_type == "text_input" else "image",
+                            message=DUPLEX_DISCRETE_INPUT_REJECTED_MESSAGE,
+                        )
+                        continue
                     content = str(payload.get("text", "")).strip()
                     if content:
                         if recorder is not None:
@@ -261,19 +284,25 @@ class VercelRealtimeMixin:
                     interruption=interruption, provider="Vercel",
                 )
                 if result == "stop":
+                    state["closed"] = True
                     break
                 continue
 
             audio_bytes = message.get("bytes")
             if audio_bytes:
-                # The shared capture pipeline sends 16 kHz PCM16, but the
-                # Gateway enforces input rate >= 24000. Upsample 16k -> 24k
-                # (simple linear interpolation is fine for speech).
-                resampled = _resample_pcm16_linear(
-                    audio_bytes, CLIENT_CAPTURE_SAMPLE_RATE, VERCEL_INPUT_SAMPLE_RATE
-                )
-                if len(resampled) % 2:
-                    resampled = resampled[:-1]  # keep PCM16 sample alignment
+                state["last_audio_sent_at"] = time.monotonic()
+                if is_duplex:
+                    # Gemini Live Duplex 1 requires 16 kHz PCM16 input on the
+                    # Gateway as well (24 kHz is rejected with 1008).
+                    resampled = audio_bytes[: (len(audio_bytes) // 2) * 2]
+                else:
+                    # The shared capture pipeline sends 16 kHz PCM16, but other
+                    # Gateway realtime models enforce input rate >= 24000.
+                    resampled = _resample_pcm16_linear(
+                        audio_bytes, CLIENT_CAPTURE_SAMPLE_RATE, VERCEL_INPUT_SAMPLE_RATE
+                    )
+                    if len(resampled) % 2:
+                        resampled = resampled[:-1]  # keep PCM16 sample alignment
                 # The Gateway rejects messages over 256 KB; split oversized
                 # chunks so one big frame can't kill the session.
                 for off in range(0, len(resampled), VERCEL_MAX_AUDIO_BYTES):
@@ -292,11 +321,29 @@ class VercelRealtimeMixin:
         interruption: InterruptionDecisionCoordinator | None = None,
         state: dict[str, Any] | None = None,
         model: str | None = None,
+        voice: str = DEFAULT_VERCEL_REALTIME_VOICE,
     ) -> None:
         send_tool_event = self._tool_event_sender(websocket, recorder)
         state = state if state is not None else _new_vercel_session_state()
 
-        resolved_model = model or getattr(self, "_current_vercel_model", "")
+        is_duplex = _is_google_duplex_realtime_model(model)
+        duplex_speech_gate = DuplexAudioSpeechGate() if is_duplex else None
+        duplex_user_transcripts: dict[str, str] = {}
+
+        async def commit_duplex_user_transcript(tr_id: str) -> None:
+            """Publish one final, coalesced Duplex user transcript for *tr_id*."""
+            committed_user = duplex_user_transcripts.pop(tr_id, "").strip()
+            if not committed_user:
+                return
+            if InterruptionClassifier.classify_interruption(committed_user) == InterruptionIntent.NOISE_OR_SILENCE:
+                return
+            memory_session.note_user_transcript(committed_user)
+            voice_turn_id = ""
+            if recorder is not None:
+                voice_turn_id = await recorder.note_user_transcript(committed_user)
+            await self._send_event(websocket, "user_transcript", text=committed_user, turn_id=voice_turn_id)
+
+        # Duplex cannot accept mid-session text prefills.
         gated_tool_turn_id = ""
         pending_prefill_context = ""
         interruption = interruption or InterruptionDecisionCoordinator()
@@ -353,6 +400,7 @@ class VercelRealtimeMixin:
                 await self._send_vercel_tool_response(
                     vercel_ws,
                     provider_call_id=call_id,
+                    is_duplex=is_duplex,
                     tool_name=tool_name or "unknown_tool",
                     response_payload=tool_error_payload(str(exc)),
                     conversation_turn_id=conversation_turn_id,
@@ -384,6 +432,7 @@ class VercelRealtimeMixin:
                 await self._send_vercel_tool_response(
                     vercel_ws,
                     provider_call_id=call_id,
+                    is_duplex=is_duplex,
                     tool_name=name,
                     response_payload=tool_result_payload(result),
                     result=result,
@@ -406,6 +455,7 @@ class VercelRealtimeMixin:
                 await self._send_vercel_tool_response(
                     vercel_ws,
                     provider_call_id=call_id,
+                    is_duplex=is_duplex,
                     tool_name=name,
                     response_payload=tool_error_payload(message),
                     conversation_turn_id=canonical_turn_id,
@@ -432,6 +482,28 @@ class VercelRealtimeMixin:
 
             event_type = str(event.get("type", "")).strip()
 
+            if event_type == "audio-transcript-done" and is_duplex:
+                if duplex_speech_gate is not None:
+                    duplex_speech_gate.set_model_transcript_active(False)
+                continue
+
+            if event_type == "custom" and is_duplex:
+                raw = event.get("raw") if isinstance(event.get("raw"), dict) else {}
+                raw_ev = str(raw.get("event_type", "") or event.get("rawType", "")).strip()
+                if raw_ev == "output.transcript.start":
+                    if str(raw.get("source", "")).strip().lower() == "model" and duplex_speech_gate is not None:
+                        duplex_speech_gate.set_model_transcript_active(True)
+                    continue
+                if raw_ev == "output.transcript.stop":
+                    tr_id = str(raw.get("transcript_id") or event.get("itemId") or "_user").strip()
+                    if tr_id in duplex_user_transcripts:
+                        await commit_duplex_user_transcript(tr_id)
+                    elif duplex_speech_gate is not None:
+                        duplex_speech_gate.set_model_transcript_active(False)
+                    continue
+                if raw_ev == "output.interrupted":
+                    event_type = "interrupted"
+
             if event_type == "custom" and event.get("rawType") == "interactionStatus":
                 raw = event.get("raw")
                 content = raw.get("serverContent") if isinstance(raw, dict) else None
@@ -456,8 +528,8 @@ class VercelRealtimeMixin:
                     websocket,
                     "session_open",
                     provider="Vercel",
-                    model=resolved_model,
-                    voice=getattr(self, "_current_vercel_voice", "") or DEFAULT_VERCEL_REALTIME_VOICE,
+                    model=model or DEFAULT_VERCEL_REALTIME_MODEL,
+                    voice=voice,
                     session_id=recorder.session_id if recorder is not None else str(event.get("sessionId", "")),
                 )
                 continue
@@ -528,6 +600,22 @@ class VercelRealtimeMixin:
 
             # Native interruption / server VAD speech onset detected
             if event_type in {"speech-started", "interrupted", "input_audio_buffer.speech_started"}:
+                if is_duplex:
+                    # Overlapping speech is normal. Only a native interruption
+                    # ends playback, and no response-done is guaranteed afterward.
+                    if event_type == "interrupted":
+                        duplex_speech_gate.reset()
+                        await self._begin_interruption(
+                            websocket, interruption, provider="Vercel", provider_event_type=event_type,
+                            recorder=recorder, tool_session=tool_session,
+                        )
+                        await self._decide_interruption(
+                            websocket, interruption, "", memory_session=memory_session,
+                            tool_session=tool_session, recorder=recorder, provider_interrupted=True,
+                        )
+                        gated_tool_turn_id = ""
+                        state["response_active"] = False
+                    continue
                 background_interaction_status = ""
                 pending_background_terminal = None
                 assistant_active = bool(
@@ -593,8 +681,8 @@ class VercelRealtimeMixin:
                     state["response_active"] = False
                 continue
 
-            if event_type == "audio-delta":
-                audio_b64 = event.get("delta", "")
+            if event_type in {"audio-delta", "audio-chunk"}:
+                audio_b64 = event.get("delta", "") or event.get("audio", "") or event.get("data", "")
                 response_id = str(event.get("responseId", ""))
                 if event.get("itemId"):
                     assistant_audio_item_id = str(event.get("itemId"))
@@ -605,18 +693,23 @@ class VercelRealtimeMixin:
                 ):
                     continue
                 if audio_b64 and not gated_tool_turn_id:
-                    await self._emit_assistant_output(
-                        websocket,
-                        interruption,
-                        {
-                            "type": "assistant_audio",
-                            "audio": audio_b64,
-                            "encoding": "pcm_s16le",
-                            "sample_rate": 24000,
-                        },
-                        memory_session=memory_session,
-                        recorder=recorder,
-                    )
+                    if is_duplex and event_type == "audio-chunk" and duplex_speech_gate is not None:
+                        chunks_to_emit = duplex_speech_gate.process_base64_pcm(str(audio_b64))
+                    else:
+                        chunks_to_emit = [str(audio_b64)]
+                    for chunk_b64 in chunks_to_emit:
+                        await self._emit_assistant_output(
+                            websocket,
+                            interruption,
+                            {
+                                "type": "assistant_audio",
+                                "audio": chunk_b64,
+                                "encoding": "pcm_s16le",
+                                "sample_rate": 24000,
+                            },
+                            memory_session=memory_session,
+                            recorder=recorder,
+                        )
                 continue
 
             if event_type == "audio-transcript-delta":
@@ -700,18 +793,19 @@ class VercelRealtimeMixin:
                 pending_background_terminal = None
                 background_interaction_status = ""
                 if pending_prefill_context:
-                    await vercel_ws.send(json.dumps({
-                        "type": "conversation-item-create",
-                        "item": {
-                            "type": "text-message",
-                            "role": "user",
-                            "text": (
-                                "Context note for personalization only. These long-term memories may help with "
-                                "the user's next turn. Use them only when relevant, and do not mention this note.\n"
-                                f"{pending_prefill_context}"
-                            ),
-                        },
-                    }))
+                    if not is_duplex:
+                        await vercel_ws.send(json.dumps({
+                            "type": "conversation-item-create",
+                            "item": {
+                                "type": "text-message",
+                                "role": "user",
+                                "text": (
+                                    "Context note for personalization only. These long-term memories may help with "
+                                    "the user's next turn. Use them only when relevant, and do not mention this note.\n"
+                                    f"{pending_prefill_context}"
+                                ),
+                            },
+                        }))
                     pending_prefill_context = ""
                 memory_result = await memory_session.flush_turn()
                 completed_turn_id = ""
@@ -730,6 +824,28 @@ class VercelRealtimeMixin:
             # User speech transcription completed
             if event_type in {"input-transcription-completed", "conversation.item.input_audio_transcription.completed"}:
                 user_text = str(event.get("transcript", "") or event.get("text", "")).strip()
+                if is_duplex:
+                    raw = event.get("raw") if isinstance(event.get("raw"), dict) else {}
+                    tr_id = str(raw.get("transcript_id", "") or event.get("itemId", "") or "_user").strip()
+                    if str(raw.get("event_type", "")).strip() == "output.transcript.stop":
+                        # Vercel delivers the user transcript stop as a final
+                        # input-transcription-completed frame carrying the full text.
+                        if user_text:
+                            duplex_user_transcripts[tr_id] = user_text
+                        await commit_duplex_user_transcript(tr_id)
+                        continue
+                    if user_text:
+                        duplex_user_transcripts[tr_id] = user_text
+                        if InterruptionClassifier.classify_interruption(user_text) != InterruptionIntent.NOISE_OR_SILENCE:
+                            await self._send_event(
+                                websocket,
+                                "user_transcript",
+                                text=user_text,
+                                turn_id="",
+                                interim=True,
+                                cumulative=True,
+                            )
+                    continue
                 item_id = str(event.get("itemId", ""))
                 was_interrupted_early = vercel_provider_interrupted_early
                 vercel_provider_interrupted_early = False
@@ -927,6 +1043,7 @@ class VercelRealtimeMixin:
         vercel_ws: Any,
         *,
         provider_call_id: str,
+        is_duplex: bool = False,
         tool_name: str,
         response_payload: dict[str, Any],
         result: dict[str, Any] | None = None,
@@ -977,7 +1094,8 @@ class VercelRealtimeMixin:
             "type": "conversation-item-create",
             "item": item,
         }))
-        await vercel_ws.send(json.dumps({"type": "response-create"}))
+        if not is_duplex:
+            await vercel_ws.send(json.dumps({"type": "response-create"}))
         if recorder is not None:
             await recorder.record_tool_event("tool_response_sent", payload)
 
@@ -1008,9 +1126,6 @@ class VercelRealtimeMixin:
             voice=resolved_voice,
         )
 
-        self._current_vercel_model = settings["model"]
-        self._current_vercel_voice = resolved_voice
-
         if direct_grant:
             client_secret = direct_grant["client_secret"]
             ws_url = direct_grant["ws_url"]
@@ -1032,6 +1147,8 @@ class VercelRealtimeMixin:
                 ping_interval=30,
                 ping_timeout=30,
             ) as vercel_ws:
+                is_duplex = _is_google_duplex_realtime_model(settings["model"])
+                input_rate = CLIENT_CAPTURE_SAMPLE_RATE if is_duplex else VERCEL_INPUT_SAMPLE_RATE
                 # Normalized session config; the Gateway maps it to the
                 # upstream provider server-side.
                 session_config: dict[str, Any] = {
@@ -1044,12 +1161,13 @@ class VercelRealtimeMixin:
                     # makes the text side explicit (emits
                     # audio-transcript-delta events).
                     "outputModalities": ["audio"],
-                    "inputAudioFormat": {"type": "audio/pcm", "rate": VERCEL_INPUT_SAMPLE_RATE},
+                    "inputAudioFormat": {"type": "audio/pcm", "rate": input_rate},
                     "outputAudioFormat": {"type": "audio/pcm", "rate": VERCEL_OUTPUT_SAMPLE_RATE},
                     "inputAudioTranscription": {},
                     "outputAudioTranscription": {},
-                    "turnDetection": {"type": "server-vad"},
                 }
+                if not is_duplex:
+                    session_config["turnDetection"] = {"type": "server-vad"}
 
                 # Google Gemini 3.8 Live Extended Thinking on Vercel AI Gateway
                 # requires providerOptions.google.thinkingConfig.
@@ -1072,19 +1190,48 @@ class VercelRealtimeMixin:
 
                 interruption = InterruptionDecisionCoordinator()
                 state = _new_vercel_session_state()
-                send_task = asyncio.create_task(
-                    self._client_to_vercel_loop(
-                        websocket, vercel_ws, memory_session, tool_session, recorder, interruption, state,
-                        model=settings["model"],
+
+                async def _vercel_duplex_keepalive() -> None:
+                    try:
+                        while not state.get("closed"):
+                            await asyncio.sleep(DUPLEX_KEEPALIVE_INTERVAL_S)
+                            if state.get("closed"):
+                                break
+                            idle_for = time.monotonic() - float(state.get("last_audio_sent_at", 0.0))
+                            if idle_for >= DUPLEX_KEEPALIVE_IDLE_THRESHOLD_S:
+                                try:
+                                    await vercel_ws.send(json.dumps({
+                                        "type": "input-audio-append",
+                                        "audio": DUPLEX_KEEPALIVE_PCM_B64,
+                                    }))
+                                except Exception:
+                                    pass
+                    except asyncio.CancelledError:
+                        return
+
+                keepalive_task = asyncio.create_task(_vercel_duplex_keepalive()) if is_duplex else None
+                try:
+                    send_task = asyncio.create_task(
+                        self._client_to_vercel_loop(
+                            websocket, vercel_ws, memory_session, tool_session, recorder, interruption, state,
+                            model=settings["model"],
+                        )
                     )
-                )
-                receive_task = asyncio.create_task(
-                    self._vercel_to_client_loop(
-                        websocket, vercel_ws, memory_session, tool_session, recorder, interruption, state,
-                        model=settings["model"],
+                    receive_task = asyncio.create_task(
+                        self._vercel_to_client_loop(
+                            websocket, vercel_ws, memory_session, tool_session, recorder, interruption, state,
+                            model=settings["model"], voice=resolved_voice,
+                        )
                     )
-                )
-                await self._run_duplex_tasks(send_task, receive_task)
+                    await self._run_duplex_tasks(send_task, receive_task)
+                finally:
+                    state["closed"] = True
+                    if keepalive_task is not None:
+                        keepalive_task.cancel()
+                        try:
+                            await keepalive_task
+                        except BaseException:
+                            pass
         except WebSocketDisconnect:
             return
         except Exception as e:

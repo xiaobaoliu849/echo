@@ -103,6 +103,22 @@ def vercel_tool_declarations() -> list[dict[str, Any]]:
     ]
 
 
+def google_interactions_tool_declarations(*, include_google_search: bool = True) -> list[dict[str, Any]]:
+    """Return tool declarations formatted for Google Live Interactions API (v1beta)."""
+    tools: list[dict[str, Any]] = [
+        {
+            "type": "function",
+            "name": declaration["name"],
+            "description": declaration["description"],
+            "parameters": declaration["parameters"],
+        }
+        for declaration in native_tool_declarations()
+    ]
+    if include_google_search:
+        tools.append({"type": "google_search"})
+    return tools
+
+
 def dashscope_supports_native_tools(model: str | None) -> bool:
     """True for DashScope realtime models that accept Function Calling.
 

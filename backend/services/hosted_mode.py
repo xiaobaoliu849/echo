@@ -45,8 +45,16 @@ HOSTED_ADMIN_PREFIXES: tuple[str, ...] = ("/api/billing/admin/",)
 DEFAULT_HOSTED_PROVIDERS: dict[str, dict[str, Any]] = {
     "Vercel": {
         "multiplier": 1.0,
-        "models": ["google/gemini-3.8-live", "google/gemini-3.8-live-extended-thinking"],
-        "model_multipliers": {"google/gemini-3.8-live-extended-thinking": 1.5},
+        "models": [
+            "google/gemini-live-1",
+            "google/gemini-live-duplex-1",
+            "google/gemini-3.8-live",
+            "google/gemini-3.8-live-extended-thinking",
+        ],
+        "model_multipliers": {
+            "google/gemini-live-duplex-1": 1.5,
+            "google/gemini-3.8-live-extended-thinking": 1.5,
+        },
     },
     "DashScope": {"multiplier": 0.5, "models": ["qwen3.8-omni-flash-realtime"]},
     "Doubao": {"multiplier": 1.0, "models": ["doubao-realtime"]},

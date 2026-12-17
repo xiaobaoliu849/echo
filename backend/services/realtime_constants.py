@@ -14,17 +14,23 @@ from typing import Any
 # Default models / voices per provider
 # ---------------------------------------------------------------------------
 
-DEFAULT_GOOGLE_REALTIME_MODEL = "gemini-4-live"
+GEMINI_LIVE_1_MODEL = "gemini-live-1"
+GEMINI_LIVE_DUPLEX_1_MODEL = "gemini-live-duplex-1"
 GEMINI_4_LIVE_MODEL = "gemini-4-live"
 GEMINI_4_LIVE_TRANSLATE_MODEL = "gemini-4-live-translate"
+GEMINI_TRANSCRIBE_LIVE_1_MODEL = "gemini-transcribe-live-1"
+GEMINI_TRANSCRIBE_1_MODEL = "gemini-transcribe-1"
+DEFAULT_GOOGLE_REALTIME_MODEL = GEMINI_LIVE_1_MODEL
 # Back-compat constants for saved 3.8 selections.
 GEMINI_3_8_LIVE_MODEL = "gemini-3.8-live"
 GOOGLE_MULTIMODAL_LIVE_MODELS = frozenset({
+    GEMINI_LIVE_1_MODEL,
+    GEMINI_LIVE_DUPLEX_1_MODEL,
     GEMINI_4_LIVE_MODEL,
     GEMINI_3_8_LIVE_MODEL,
 })
 GEMINI_3_8_LIVE_EXTENDED_THINKING_MODEL = "gemini-3.8-live-extended-thinking"
-DEFAULT_AGENT_PLATFORM_REALTIME_MODEL = "gemini-4-live"
+DEFAULT_AGENT_PLATFORM_REALTIME_MODEL = GEMINI_LIVE_1_MODEL
 # Back-compat alias (Vertex AI 已更名为 Google Agent Platform)。
 DEFAULT_VERTEXAI_REALTIME_MODEL = DEFAULT_AGENT_PLATFORM_REALTIME_MODEL
 DEFAULT_GOOGLE_REALTIME_VOICE = "Puck"
@@ -208,6 +214,9 @@ GRADIUM_REALTIME_VOICES = (
 # are qualified `creator/model-name` (e.g. `openai/gpt-realtime-2`).
 DEFAULT_VERCEL_REALTIME_MODEL = "openai/gpt-realtime-2"
 DEFAULT_VERCEL_REALTIME_VOICE = "alloy"
+VERCEL_GEMINI_LIVE_1 = "google/gemini-live-1"
+VERCEL_GEMINI_LIVE_DUPLEX_1 = "google/gemini-live-duplex-1"
+VERCEL_GEMINI_4_LIVE = "google/gemini-4-live"
 VERCEL_GEMINI_3_8_LIVE = "google/gemini-3.8-live"
 VERCEL_GEMINI_3_8_LIVE_EXTENDED_THINKING = "google/gemini-3.8-live-extended-thinking"
 VERCEL_GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh"
@@ -429,23 +438,55 @@ def _is_google_live_translate_model(model: str | None) -> bool:
     return "live-translate" in str(model or "").strip().lower()
 
 
-def normalize_google_realtime_model(model: str | None) -> str:
-    """Silently migrate retired Google Live model IDs to Gemini 4 Live."""
+def _is_google_duplex_realtime_model(model: str | None) -> bool:
+    """True for Gemini Live Duplex 1 (direct Google or Vercel AI Gateway)."""
+    leaf = str(model or "").strip().lower().split("/")[-1]
+    return leaf == GEMINI_LIVE_DUPLEX_1_MODEL or "live-duplex" in leaf
+
+
+def normalize_google_realtime_model(model: str | None, *, provider: str = "Google") -> str:
+    """Silently migrate retired Google Live model IDs to current endpoints.
+
+    On Google AI Studio (``provider="Google"``), retired 2.5/3.1/3.8 Live IDs
+    migrate to ``gemini-live-1`` (while preserving ``gemini-4-live`` and
+    ``gemini-live-duplex-1`` when explicitly selected). On Google Agent
+    Platform (Vertex AI), ``gemini-3.8-live`` and
+    ``gemini-3.5-live-translate-preview`` remain active Cloud publisher models
+    and are preserved as-is so direct Cloud calls and Live Avatar succeed.
+    """
     raw = str(model or "").strip()
     low = raw.lower()
+    is_agent_platform = str(provider or "").strip().lower() in {"agentplatform", "vertexai"}
+    if is_agent_platform:
+        if low in {
+            "gemini-3.8-live-avatar",
+            "gemini-4-live-avatar",
+            "gemini-live-1-avatar",
+            "gemini-3.8-live-extended-thinking",
+            "gemini-4-live-extended-thinking",
+            "gemini-3.1-flash-live-preview",
+            "gemini-2.5-flash-native-audio-preview-12-2025",
+            "gemini-live-2.5-flash-native-audio",
+        }:
+            return GEMINI_3_8_LIVE_MODEL
+        return raw
+
     if low in {
         "gemini-3.8-live",
         "gemini-3.8-live-extended-thinking",
         "gemini-4-live-extended-thinking",
         "gemini-3.8-live-avatar",
         "gemini-4-live-avatar",
+        "gemini-live-1-avatar",
         "gemini-3.1-flash-live-preview",
         "gemini-2.5-flash-native-audio-preview-12-2025",
         "gemini-live-2.5-flash-native-audio",
     }:
-        return GEMINI_4_LIVE_MODEL
+        return GEMINI_LIVE_1_MODEL
     if low == "gemini-3.5-live-translate-preview":
         return GEMINI_4_LIVE_TRANSLATE_MODEL
+    if low == "gemini-3.5-transcribe-live-preview":
+        return GEMINI_TRANSCRIBE_LIVE_1_MODEL
     return raw
 
 

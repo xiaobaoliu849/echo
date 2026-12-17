@@ -182,10 +182,14 @@ class RealtimeVoiceService(
     @staticmethod
     async def _run_duplex_tasks(*tasks: asyncio.Task[Any]) -> None:
         """Stop the peer loop on normal disconnect as well as on exceptions."""
-        done, pending = await asyncio.wait(set(tasks), return_when=asyncio.FIRST_COMPLETED)
-        for task in pending:
-            task.cancel()
-        await asyncio.gather(*pending, return_exceptions=True)
+        try:
+            done, _ = await asyncio.wait(set(tasks), return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            # Parent cancellation must also stop readers before transport teardown.
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
         for task in done:
             task.result()
 

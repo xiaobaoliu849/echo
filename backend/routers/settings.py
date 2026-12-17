@@ -105,8 +105,9 @@ async def get_settings() -> SettingsResponse:
                 # TTS supplements land in tts_available; chat/realtime ones in available.
                 _merge_dashscope_supplements(ds_entry)
         # Drop retired Google Live models (2.5/3.1/3.5/3.8) from Google and
-        # AgentPlatform lists on every settings load and ensure Gemini 4 Live
-        # & Live Translate are present in available models.
+        # AgentPlatform lists on every settings load and ensure Gemini Live 1,
+        # Gemini Live Duplex 1 (on Google), Gemini 4 Live, and Live Translate
+        # are present in available models.
         for g_prov in ("Google", "AgentPlatform"):
             g_entry = dm.get(g_prov) if isinstance(dm, dict) else None
             if not isinstance(g_entry, dict):
@@ -116,11 +117,28 @@ async def get_settings() -> SettingsResponse:
                 if isinstance(existing, list):
                     g_entry[list_key] = [
                         item for item in existing
-                        if not _is_retired_google_live_model(str(item))
+                        if not _is_retired_google_live_model(str(item), provider=g_prov)
                     ]
             avail = g_entry.get("available")
             if isinstance(avail, list):
-                for m in ("gemini-4-live", "gemini-4-live-translate"):
+                required_models = (
+                    (
+                        "gemini-live-1",
+                        "gemini-live-duplex-1",
+                        "gemini-4-live",
+                        "gemini-4-live-translate",
+                        "gemini-transcribe-live-1",
+                    )
+                    if g_prov == "Google"
+                    else (
+                        "gemini-live-1",
+                        "gemini-3.8-live",
+                        "gemini-4-live",
+                        "gemini-4-live-translate",
+                        "gemini-3.5-transcribe-live",
+                    )
+                )
+                for m in required_models:
                     if m not in avail:
                         avail.append(m)
     except Exception:
@@ -231,16 +249,24 @@ class FetchModelsResponse(BaseModel):
 
 GOOGLE_MODEL_LIST_SUPPLEMENTS = [
     # Mainline and frontier text/multimodal models
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+    "gemini-4-carbon",
+    "gemini-4-argon",
     "gemini-3.8-flash",
     "gemini-3.7-flash",
     "gemini-3.5-flash",
     "gemini-3.1-flash-lite",
     "gemini-2.5-flash",
     "gemini-2.5-pro",
-    # Realtime voice and live translation models
+    # Realtime voice, full-duplex, and live translation models
+    "gemini-live-1",
+    "gemini-live-duplex-1",
     "gemini-4-live",
     "gemini-4-live-translate",
     # Audio transcription models (Interactions API / Live API)
+    "gemini-transcribe-1",
+    "gemini-transcribe-live-1",
     "gemini-3.5-transcribe",
     "gemini-3.5-transcribe-live",
 ]
@@ -289,6 +315,8 @@ MOSS_MODEL_LIST_SUPPLEMENTS = [
     "moss-live-1.0",
 ]
 VERCEL_MODEL_LIST_SUPPLEMENTS = [
+    "google/gemini-live-1",
+    "google/gemini-live-duplex-1",
     "google/gemini-3.8-live",
     "google/gemini-3.8-live-extended-thinking",
     "openai/gpt-realtime-2",
@@ -303,8 +331,14 @@ VERCEL_TTS_MODEL_LIST_SUPPLEMENTS = [
     "google/gemini-3.8-flash-lite-tts",
 ]
 AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS = [
+    "gemini-live-1",
+    "gemini-3.8-live",
     "gemini-4-live",
     # Mainline and frontier text/multimodal models
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+    "gemini-4-carbon",
+    "gemini-4-argon",
     "gemini-3.8-flash",
     "gemini-3.7-flash",
     "gemini-3.5-flash",
@@ -314,6 +348,7 @@ AGENT_PLATFORM_MODEL_LIST_SUPPLEMENTS = [
     # Realtime voice and live translation models (Live API)
     "gemini-4-live-translate",
     # Audio transcription models (Live API)
+    "gemini-transcribe-live-1",
     "gemini-3.5-transcribe-live",
 ]
 # Back-compat alias (Vertex AI 已更名为 Google Agent Platform)。
@@ -356,8 +391,10 @@ _RETIRED_GOOGLE_LIVE_RES = (
 )
 
 
-def _is_retired_google_live_model(model_id: str) -> bool:
+def _is_retired_google_live_model(model_id: str, provider: str = "Google") -> bool:
     low = str(model_id).strip().lower()
+    if str(provider or "").strip().lower() in {"agentplatform", "vertexai"} and low == "gemini-3.8-live":
+        return False
     return any(pattern.match(low) for pattern in _RETIRED_GOOGLE_LIVE_RES)
 
 

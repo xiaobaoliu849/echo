@@ -20,34 +20,35 @@ try:
     import google.genai._live_converters as _gc_live_converters
     from google.genai._common import set_value_by_path as _gc_setv
 
-    _orig_LiveConnectConfig_to_vertex = _gc_live_converters._LiveConnectConfig_to_vertex
+    if not hasattr(_gc_live_converters, "_TranslationConfig_to_vertex"):
+        _orig_LiveConnectConfig_to_vertex = _gc_live_converters._LiveConnectConfig_to_vertex
 
-    def _patched_LiveConnectConfig_to_vertex(api_client, from_object, parent_object=None):
-        tc = None
-        if isinstance(from_object, dict):
-            tc = from_object.pop("translation_config", None)
-        elif hasattr(from_object, "translation_config"):
-            tc = getattr(from_object, "translation_config", None)
+        def _patched_LiveConnectConfig_to_vertex(api_client, from_object, parent_object=None):
+            tc = None
+            if isinstance(from_object, dict):
+                tc = from_object.pop("translation_config", None)
+            elif hasattr(from_object, "translation_config"):
+                tc = getattr(from_object, "translation_config", None)
+                if tc is not None:
+                    try:
+                        object.__setattr__(from_object, "translation_config", None)
+                    except Exception:
+                        pass
+            to_obj = _orig_LiveConnectConfig_to_vertex(api_client, from_object, parent_object)
             if tc is not None:
-                try:
-                    object.__setattr__(from_object, "translation_config", None)
-                except Exception:
-                    pass
-        to_obj = _orig_LiveConnectConfig_to_vertex(api_client, from_object, parent_object)
-        if tc is not None:
-            if isinstance(tc, types.TranslationConfig):
-                tc_dict = tc.model_dump(exclude_none=True)
-            elif isinstance(tc, dict):
-                tc_dict = tc
-            else:
-                tc_dict = {
-                    "target_language_code": getattr(tc, "target_language_code", "en"),
-                    "echo_target_language": getattr(tc, "echo_target_language", True),
-                }
-            _gc_setv(parent_object, ["setup", "generationConfig", "translationConfig"], tc_dict)
-        return to_obj
+                if isinstance(tc, types.TranslationConfig):
+                    tc_dict = tc.model_dump(exclude_none=True)
+                elif isinstance(tc, dict):
+                    tc_dict = tc
+                else:
+                    tc_dict = {
+                        "target_language_code": getattr(tc, "target_language_code", "en"),
+                        "echo_target_language": getattr(tc, "echo_target_language", True),
+                    }
+                _gc_setv(parent_object, ["setup", "generationConfig", "translationConfig"], tc_dict)
+            return to_obj
 
-    _gc_live_converters._LiveConnectConfig_to_vertex = _patched_LiveConnectConfig_to_vertex
+        _gc_live_converters._LiveConnectConfig_to_vertex = _patched_LiveConnectConfig_to_vertex
 except ImportError:  # pragma: no cover
     genai = None
     types = None
@@ -56,9 +57,14 @@ from .realtime_constants import (
     BASE_REALTIME_INSTRUCTIONS,
     DEFAULT_GOOGLE_REALTIME_MODEL,
     DEFAULT_GOOGLE_REALTIME_VOICE,
+    GEMINI_3_8_LIVE_MODEL,
     GEMINI_4_LIVE_MODEL,
+    GEMINI_4_LIVE_TRANSLATE_MODEL,
+    GEMINI_LIVE_1_MODEL,
+    GEMINI_LIVE_DUPLEX_1_MODEL,
     GOOGLE_MULTIMODAL_LIVE_MODELS,
     GOOGLE_REALTIME_VOICES,
+    _is_google_duplex_realtime_model,
     _is_google_live_translate_model,
     _is_google_thinking_realtime_model,
     _is_google_public_rest_base_url,
@@ -67,6 +73,7 @@ from .realtime_constants import (
     resolve_agent_platform_service_account_file,
     resolve_google_accent_instruction,
 )
+from .realtime_google_duplex_provider import GoogleDuplexRealtimeMixin
 from .interruption_classifier import InterruptionClassifier, InterruptionDecisionCoordinator, InterruptionIntent
 from .realtime_memory_session import RealtimeMemorySession, _merge_memory_text
 from .google_live_errors import format_avatar_error
@@ -85,7 +92,7 @@ from .voice_agent_tools import VoiceAgentToolSession
 logger = logging.getLogger(__name__)
 
 
-class GoogleRealtimeMixin:
+class GoogleRealtimeMixin(GoogleDuplexRealtimeMixin):
     """Google Gemini Live provider methods for RealtimeVoiceService."""
 
     @staticmethod
@@ -419,7 +426,7 @@ class GoogleRealtimeMixin:
                     continue
                 if command_type == "screen_frame":
                     if is_live_translate or str(model or "").split("/")[-1] not in GOOGLE_MULTIMODAL_LIVE_MODELS:
-                        await self._send_event(websocket, "input_rejected", input_type="screen", message="Screen sharing requires Gemini 4 Live / 屏幕共享需要 Gemini 4 Live。")
+                        await self._send_event(websocket, "input_rejected", input_type="screen", message="Screen sharing requires Gemini Live 1, Gemini Live Duplex 1, or Gemini 4 Live / 屏幕共享需要 Gemini Live 1、Gemini Live Duplex 1 或 Gemini 4 Live。")
                         continue
                     now = time.monotonic()
                     if last_screen_frame_at is not None and now - last_screen_frame_at < 1.0:
@@ -1195,7 +1202,11 @@ class GoogleRealtimeMixin:
                     is_in_progress = "IN_PROGRESS" in status_str
                     is_idle = "IDLE" in status_str or bool(getattr(server_content, "waiting_for_input", False))
 
-                    is_thinking = _is_google_thinking_realtime_model(model)
+                    model_leaf = str(model or "").split("/")[-1].lower()
+                    is_thinking = _is_google_thinking_realtime_model(model) or model_leaf in {
+                        GEMINI_LIVE_1_MODEL,
+                        GEMINI_4_LIVE_MODEL,
+                    }
                     if turn_complete_flag and is_thinking and is_in_progress and not is_idle:
                         if (
                             pending_google_response_text
@@ -1284,13 +1295,25 @@ class GoogleRealtimeMixin:
     ) -> None:
         settings = self._resolve_google_settings(model, provider=provider)
         # The legacy UI alias is migrated only on the Cloud route.
-        if settings["model"] in {"gemini-3.8-live-avatar", "gemini-4-live-avatar"}:
+        if settings["model"] in {"gemini-3.8-live-avatar", "gemini-4-live-avatar", "gemini-live-1-avatar"}:
             avatar_name = avatar_name or "Ben"
-            settings["model"] = GEMINI_4_LIVE_MODEL
+            settings["model"] = GEMINI_3_8_LIVE_MODEL if settings["provider"] == "AgentPlatform" else GEMINI_LIVE_1_MODEL
+        is_duplex = _is_google_duplex_realtime_model(settings["model"])
+        if is_duplex and avatar_name is not None:
+            raise ValueError(
+                "Live Avatar is not supported on Gemini Live Duplex 1. "
+                "Choose Gemini Live 1 or Gemini 3.8 Live on Google Agent Platform. "
+                "Gemini Live Duplex 1 不支持实时视频分身，请在 Google Agent Platform 下选择 Gemini Live 1 或 Gemini 3.8 Live。"
+            )
+        if is_duplex and settings["provider"] == "AgentPlatform":
+            raise ValueError(
+                "Gemini Live Duplex 1 uses the v1beta Live Interactions API and requires Google (AI Studio) or Vercel AI Gateway. "
+                "Gemini Live Duplex 1 基于 v1beta Live Interactions API，请将供应商切换为「Google」(AI Studio) 或「Vercel」。"
+            )
         if avatar_name is not None:
             avatar_name = avatar_name.strip()
             if settings["provider"] != "AgentPlatform" or settings["model"].split("/")[-1] not in GOOGLE_MULTIMODAL_LIVE_MODELS:
-                raise ValueError("Live Avatar requires Google Agent Platform / gemini-4-live. 请切换至 Google Agent Platform。")
+                raise ValueError("Live Avatar requires Google Agent Platform / Gemini Live. 请切换至 Google Agent Platform。")
             if not avatar_name or len(avatar_name) > 80:
                 raise ValueError("Enter a prebuilt avatar name from Google Cloud Studio. 请填写预置分身名称。")
         # requested vs resolved makes a silent model fallback visible in the log
@@ -1370,7 +1393,9 @@ class GoogleRealtimeMixin:
         if accent_instruction:
             instructions = f"{instructions}\n\n{accent_instruction}"
         live_config = (
-            self._build_live_translate_config(
+            None
+            if is_duplex
+            else self._build_live_translate_config(
                 target_language_code,
                 echo_target_language,
             )
@@ -1378,70 +1403,120 @@ class GoogleRealtimeMixin:
             else self._build_live_config(voice, instructions, model=settings["model"], avatar_name=avatar_name)
         )
 
-        # Gemini 4 Live unifies fast dialogue and thinking on a single endpoint
-        # and silently migrates retired Google Live model IDs.
-        live_model = normalize_google_realtime_model(settings["model"])
-        if is_vertex:
-            if live_model.startswith("endpoints/"):
+        # Normalize retired Google Live model IDs per provider route.
+        live_model = normalize_google_realtime_model(settings["model"], provider=settings["provider"])
+        def _expand_vertex_model(candidate_model: str) -> str:
+            if not is_vertex:
+                return candidate_model
+            if candidate_model.startswith("endpoints/"):
                 gcp_project = (
                     settings.get("project_id", "").strip()
                     or os.environ.get("VERTEX_PROJECT_ID", "").strip()
                     or os.environ.get("GOOGLE_CLOUD_PROJECT", "").strip()
                     or project_id
                 )
-                live_model = f"projects/{gcp_project}/locations/{location}/{live_model}"
-                logger.info("agent_platform_live_model: expanded endpoint resource to %s", live_model)
-            elif re.match(r"^\d{10,24}$", live_model.strip()):
+                expanded = f"projects/{gcp_project}/locations/{location}/{candidate_model}"
+                logger.info("agent_platform_live_model: expanded endpoint resource to %s", expanded)
+                return expanded
+            if re.match(r"^\d{10,24}$", candidate_model.strip()):
                 gcp_project = (
                     settings.get("project_id", "").strip()
                     or os.environ.get("VERTEX_PROJECT_ID", "").strip()
                     or os.environ.get("GOOGLE_CLOUD_PROJECT", "").strip()
                     or project_id
                 )
-                live_model = f"projects/{gcp_project}/locations/{location}/endpoints/{live_model.strip()}"
-                logger.info("agent_platform_live_model: expanded numeric endpoint ID to %s", live_model)
-            elif not has_sa and api_key and not live_model.startswith("projects/"):
-                # If authenticated via express API key, Google Cloud Vertex live API requires the full resource name
-                # projects/{project}/locations/{location}/publishers/google/models/{model}
+                expanded = f"projects/{gcp_project}/locations/{location}/endpoints/{candidate_model.strip()}"
+                logger.info("agent_platform_live_model: expanded numeric endpoint ID to %s", expanded)
+                return expanded
+            if not has_sa and api_key and not candidate_model.startswith("projects/"):
                 gcp_project = (
                     settings.get("project_id", "").strip()
                     or os.environ.get("VERTEX_PROJECT_ID", "").strip()
                     or os.environ.get("GOOGLE_CLOUD_PROJECT", "").strip()
                     or project_id
                 )
-                live_model = f"projects/{gcp_project}/locations/{location}/publishers/google/models/{live_model}"
-                logger.info("agent_platform_live_model: expanded to full resource name %s", live_model)
+                expanded = f"projects/{gcp_project}/locations/{location}/publishers/google/models/{candidate_model}"
+                logger.info("agent_platform_live_model: expanded to full resource name %s", expanded)
+                return expanded
+            return candidate_model
+
+        live_model = _expand_vertex_model(live_model)
 
         recorder = await self._create_voice_session_recorder(
             provider=provider,
             model=settings["model"],
             voice=voice,
         )
-        if getattr(live_config, "session_resumption", None) is not None:
-            def _connect_live(handle: str | None):
-                config = live_config.model_copy(
-                    update={"session_resumption": types.SessionResumptionConfig(handle=handle)}
-                )
-                return client.aio.live.connect(model=live_model, config=config)
+        def _make_live_session_cm(target_model: str):
+            if getattr(live_config, "session_resumption", None) is not None:
+                def _connect_live(handle: str | None):
+                    config = live_config.model_copy(
+                        update={"session_resumption": types.SessionResumptionConfig(handle=handle)}
+                    )
+                    return client.aio.live.connect(model=target_model, config=config)
 
-            def _connect_live_plain():
-                config = live_config.model_copy(
-                    update={"session_resumption": None, "context_window_compression": None}
-                )
-                return client.aio.live.connect(model=live_model, config=config)
+                def _connect_live_plain():
+                    config = live_config.model_copy(
+                        update={"session_resumption": None, "context_window_compression": None}
+                    )
+                    return client.aio.live.connect(model=target_model, config=config)
 
-            live_session_cm = ResumableGoogleLiveSession(_connect_live, _connect_live_plain)
-        else:
-            live_session_cm = client.aio.live.connect(model=live_model, config=live_config)
+                return ResumableGoogleLiveSession(_connect_live, _connect_live_plain)
+            return client.aio.live.connect(model=target_model, config=live_config)
+
         session_opened = False
         try:
-            async with live_session_cm as session:
+            if is_duplex:
+                def _mark_duplex_opened() -> None:
+                    nonlocal session_opened
+                    session_opened = True
+
+                await self._stream_google_duplex_session(
+                    websocket,
+                    client=client,
+                    provider=provider,
+                    model=settings["model"],
+                    voice=voice,
+                    instructions=instructions,
+                    memory_session=memory_session,
+                    tool_session=tool_session,
+                    recorder=recorder,
+                    on_session_opened=_mark_duplex_opened,
+                )
+                return
+
+            live_session_cm = _make_live_session_cm(live_model)
+            active_model_name = settings["model"]
+            try:
+                session = await live_session_cm.__aenter__()
+            except Exception as connect_exc:
+                err_str = str(connect_exc)
+                vertex_fallback = ""
+                if is_vertex and "1008" in err_str and "Publisher model" in err_str:
+                    leaf = settings["model"].split("/")[-1].lower()
+                    if leaf in {GEMINI_LIVE_1_MODEL, GEMINI_4_LIVE_MODEL}:
+                        vertex_fallback = GEMINI_3_8_LIVE_MODEL
+                    elif leaf == GEMINI_4_LIVE_TRANSLATE_MODEL:
+                        vertex_fallback = "gemini-3.5-live-translate-preview"
+                if not vertex_fallback:
+                    raise
+                logger.warning(
+                    "agent_platform_publisher_fallback: %s unavailable in location=%s, retrying with %s",
+                    settings["model"],
+                    location,
+                    vertex_fallback,
+                )
+                active_model_name = vertex_fallback
+                live_session_cm = _make_live_session_cm(_expand_vertex_model(vertex_fallback))
+                session = await live_session_cm.__aenter__()
+
+            try:
                 session_opened = True
                 await self._send_event(
                     websocket,
                     "session_open",
                     provider=provider,
-                    model=settings["model"],
+                    model=active_model_name,
                     voice=voice,
                     session_id=recorder.session_id if recorder is not None else "",
                     mode="live_avatar" if avatar_name else "live_translate" if is_live_translate else "realtime_chat",
@@ -1461,7 +1536,7 @@ class GoogleRealtimeMixin:
                         recorder,
                         is_live_translate,
                         interruption,
-                        model=settings["model"],
+                        model=active_model_name,
                     )
                 )
                 receive_task = asyncio.create_task(
@@ -1473,10 +1548,12 @@ class GoogleRealtimeMixin:
                         recorder,
                         is_live_translate,
                         interruption,
-                        model=settings["model"],
+                        model=active_model_name,
                     )
                 )
                 await self._run_duplex_tasks(send_task, receive_task)
+            finally:
+                await live_session_cm.__aexit__(None, None, None)
         except WebSocketDisconnect:
             return
         except Exception as e:
@@ -1494,7 +1571,7 @@ class GoogleRealtimeMixin:
                 error_msg = (
                     f"Google 实时会话启动失败：Google Agent Platform 暂不支持直接以「{settings['model']}」作为公共模型调用。"
                     "如果该模型在 Model Garden 中属于自部署（Self-deployed）模式，请在模型选择/输入中填入您部署成功的 Endpoint 资源名称（如 projects/.../locations/.../endpoints/...）；"
-                    "如需使用开箱即用的实时语音模型，请选择「gemini-4-live」或将供应商切换为「Google」(AI Studio)。"
+                    "如需使用开箱即用的实时语音模型，请选择「gemini-live-1」/「gemini-3.8-live」或将供应商切换为「Google」(AI Studio)。"
                 )
             elif "translation_config parameter is only supported" in error_text:
                 error_msg = (

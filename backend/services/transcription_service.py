@@ -64,7 +64,8 @@ QWEN_AUDIO_ASR_MAX_LANGUAGE_HINTS = 4
 MIMO_ASR_MODEL = "mimo-v2.5-asr"
 MIMO_DEFAULT_CHAT_URL = "https://token-plan-sgp.xiaomimimo.com/v1/chat/completions"
 
-# Google Gemini 3.5 Transcribe ASR
+# Google Gemini Transcribe ASR
+GEMINI_TRANSCRIBE_1_MODEL = "gemini-transcribe-1"
 GEMINI_TRANSCRIBE_MODEL = "gemini-3.5-transcribe"
 
 # Deepgram ASR
@@ -962,15 +963,19 @@ class TranscriptionService:
                     path, api_key, self._mimo_chat_url(), MIMO_ASR_MODEL, "MiMo"
                 )
                 provider = "xiaomi"
-            elif provider in {"google", "gemini", "gemini-3.5-transcribe", "google-transcribe"}:
+            elif provider in {"google", "gemini", GEMINI_TRANSCRIBE_1_MODEL, "gemini-3.5-transcribe", "google-transcribe"}:
                 api_key = self._google_key()
                 if not api_key:
                     raise ValueError("Google API key not configured. Set google_api_key in Settings.")
+                extra_kwargs: dict[str, Any] = {}
+                if provider == GEMINI_TRANSCRIBE_1_MODEL:
+                    extra_kwargs["model"] = GEMINI_TRANSCRIBE_1_MODEL
                 result = await self._transcribe_with_google_gemini(
                     path,
                     api_key,
                     language_hints=language_hints,
                     vocabulary=vocabulary,
+                    **extra_kwargs,
                 )
                 provider = "google"
             elif provider == "assemblyai":
@@ -1710,11 +1715,13 @@ class TranscriptionService:
         *,
         language_hints: list[str] | None = None,
         vocabulary: dict[str, int] | None = None,
+        model: str | None = None,
     ) -> dict:
-        """Transcribe audio using Google Gemini 3.5 Transcribe (Files API + Interactions API).
+        """Transcribe audio using Google Gemini Transcribe (Files API + Interactions API).
 
         Returns {"text": str, "duration_seconds": float | None, "words": list[dict] | None}.
         """
+        target_model = (model or GEMINI_TRANSCRIBE_MODEL).strip() or GEMINI_TRANSCRIBE_MODEL
         extension = path.suffix.lower().lstrip(".") or "wav"
         if extension in {"mp3", "mpga"}:
             mime_type = "audio/mpeg"
@@ -1750,7 +1757,7 @@ class TranscriptionService:
                     }
                 ]
                 kwargs: dict[str, Any] = {
-                    "model": GEMINI_TRANSCRIBE_MODEL,
+                    "model": target_model,
                     "input": interaction_input,
                 }
                 gen_config: dict[str, Any] = {}
@@ -1871,7 +1878,7 @@ class TranscriptionService:
                     interaction_config["vocabulary"] = list(vocabulary.keys())
 
                 payload = {
-                    "model": GEMINI_TRANSCRIBE_MODEL,
+                    "model": target_model,
                     "input": interaction_input,
                     "config": interaction_config,
                 }

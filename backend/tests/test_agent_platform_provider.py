@@ -140,12 +140,20 @@ class AgentPlatformProviderTests(unittest.IsolatedAsyncioTestCase):
         from services.settings_service import DEFAULT_SETTINGS_TEMPLATE
         vertex_models = DEFAULT_SETTINGS_TEMPLATE["default_models"]["AgentPlatform"]
         self.assertIn(
-            "gemini-4-live",
+            "gemini-live-1",
             vertex_models["available"],
         )
         self.assertIn(
-            "gemini-4-live",
+            "gemini-3.8-live",
+            vertex_models["available"],
+        )
+        self.assertIn(
+            "gemini-live-1",
             vertex_models["enabled"],
+        )
+        self.assertNotIn(
+            "gemini-live-duplex-1",
+            vertex_models["available"],
         )
         self.assertNotIn(
             "gemini-live-2.5-flash-native-audio",
@@ -183,15 +191,15 @@ class AgentPlatformProviderTests(unittest.IsolatedAsyncioTestCase):
         service = RealtimeVoiceService(cfg)
         # 1. Text model under AgentPlatform
         resolved_ap = service._resolve_google_settings("gemini-2.5-flash", provider="AgentPlatform")
-        self.assertEqual(resolved_ap["model"], "gemini-4-live")
+        self.assertEqual(resolved_ap["model"], "gemini-live-1")
 
         # 2. None model under AgentPlatform
         resolved_none = service._resolve_google_settings(None, provider="AgentPlatform")
-        self.assertEqual(resolved_none["model"], "gemini-4-live")
+        self.assertEqual(resolved_none["model"], "gemini-live-1")
 
         # 3. Text model under Google
         resolved_google = service._resolve_google_settings("gemini-2.5-flash", provider="Google")
-        self.assertEqual(resolved_google["model"], "gemini-4-live")
+        self.assertEqual(resolved_google["model"], "gemini-live-1")
 
     def test_service_account_discovery_prefers_explicit_path(self):
         """The router pre-check and the provider must agree on what counts as

@@ -31,6 +31,7 @@ from .config_loader import BackendConfig
 
 logger = logging.getLogger(__name__)
 
+GEMINI_TRANSCRIBE_LIVE_1_MODEL = "gemini-transcribe-live-1"
 GEMINI_TRANSCRIBE_LIVE_MODEL = "gemini-3.5-transcribe-live"
 QWEN_AUDIO_ASR_STREAMING_MODEL = "qwen-audio-3.0-asr-flash-streaming"
 QWEN_AUDIO_31_ASR_FLASH_MESSAGE = "qwen-audio-3.1-asr-flash-message"
@@ -43,6 +44,7 @@ TASK_STARTED_TIMEOUT = 15.0
 # Realtime streaming models selectable from the transcription UI, mapped to the
 # max language_hints each accepts.
 STREAMING_MODEL_LANGUAGE_HINT_CAPS = {
+    GEMINI_TRANSCRIBE_LIVE_1_MODEL: 4,
     GEMINI_TRANSCRIBE_LIVE_MODEL: 4,
     QWEN_AUDIO_31_ASR_FLASH_MESSAGE: 4,
     QWEN_AUDIO_ASR_STREAMING_MODEL: 4,

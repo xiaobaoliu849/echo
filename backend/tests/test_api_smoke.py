@@ -1989,8 +1989,16 @@ class ApiSmokeTests(unittest.TestCase):
                         "gemini-3.5-transcribe-live",
                         "gemini-3.7-flash",
                         "gemini-3.8-flash",
+                        "gemini-4-argon",
+                        "gemini-4-carbon",
+                        "gemini-4-hydrogen",
                         "gemini-4-live",
                         "gemini-4-live-translate",
+                        "gemini-4-neon",
+                        "gemini-live-1",
+                        "gemini-live-duplex-1",
+                        "gemini-transcribe-1",
+                        "gemini-transcribe-live-1",
                     ],
                 )
             finally:
@@ -2152,6 +2160,8 @@ class ApiSmokeTests(unittest.TestCase):
         self.assertEqual(data["provider"], "AgentPlatform")
         self.assertIn("gemini-3.8-flash", data["models"])
         self.assertIn("gemini-2.5-flash", data["models"])
+        self.assertIn("gemini-live-1", data["models"])
+        self.assertIn("gemini-3.8-live", data["models"])
         self.assertIn("gemini-4-live", data["models"])
         self.assertIn("gemini-4-live-translate", data["models"])
         self.assertNotIn("gemini-live-2.5-flash-native-audio", data["models"])
