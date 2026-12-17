@@ -74,6 +74,8 @@ class _FakeMossSocket:
             await self._inbox.put({"action": "voice_changed", "data": {"name": voice_name}})
         elif action == "session.update":
             await self._inbox.put({"action": "session.updated", "data": {"error": ""}})
+        elif action == "session.close":
+            await self._inbox.put({"action": "session.closed", "data": {"usage": {}}})
         elif action == "mic_state":
             for item in self._script:
                 await self._inbox.put(item)
@@ -108,8 +110,27 @@ async def _run_session(
     with patch.object(moss.websockets, "connect", return_value=server) as connect:
         await asyncio.wait_for(_service()._run_moss_session(client, voice=voice, accent=accent), timeout=5)
     url = connect.call_args.args[0]
-    assert url == "wss://api.mosi.cn/v1/realtime?model=moss-live-1.0", url
+    assert url == "wss://api.mosi.cn/v1/realtime?model=moss-live-1.1", url
     return client, server
+
+
+def test_moss_catalog_excludes_retired_models() -> None:
+    from services import hosted_mode
+    from services.settings_service import SettingsService
+
+    retired = "moss-live-retired"
+    service = SettingsService()
+    saved = {"MOSS": {"default": retired, "enabled": [retired], "available": [retired]}}
+    expected = {"default": "moss-live-1.1", "enabled": ["moss-live-1.1"], "available": ["moss-live-1.1"]}
+    assert service._build_settings_response({"default_models": saved})["settings"]["default_models"]["MOSS"] == expected
+    assert service._normalize_models(saved)["MOSS"] == expected
+
+    entry = {"models": [retired], "multiplier": 2}
+    with patch.object(hosted_mode, "_hosted_settings", return_value={"providers": {"MOSS": entry}}):
+        assert "MOSS" not in hosted_mode.hosted_providers()
+        entry["models"].append("moss-live-1.1")
+        assert hosted_mode.hosted_providers()["MOSS"]["models"] == ["moss-live-1.1"]
+        assert hosted_mode.resolve_billing_multiplier("MOSS", "moss-live-1.1") == 2
 
 
 class PlaybackClockTests(unittest.IsolatedAsyncioTestCase):
@@ -277,9 +298,23 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
                 [session_open] = client.of_type("session_open")
                 self.assertEqual(session_open["voice"], "5e36ed14-b48a-5cb9-8c81-f61b00bab50e")
 
+    async def test_unsupported_model_never_connects(self) -> None:
+        client = _FakeClientSocket()
+        with patch.object(moss.websockets, "connect") as connect:
+            await _service()._run_moss_session(client, model="moss-live-retired")
+        connect.assert_not_called()
+        self.assertIn("moss-live-1.1", client.of_type("error")[0]["message"])
+
+    async def test_server_close_needs_no_second_close(self) -> None:
+        client, server = await _run_session([_ev("session.closing"), _ev("session.closed")])
+        self.assertNotIn("session.close", [item["action"] for item in server.sent_actions()])
+        self.assertFalse(client.of_type("error"))
+
     async def test_native_voice_skips_change_voice(self) -> None:
         client, server = await _run_session([], voice="default")
         actions = [item["action"] for item in server.sent_actions()]
+        self.assertEqual(actions[-1], "session.close")
+        self.assertTrue(server._inbox.empty())
         self.assertEqual(actions[:3], ["attach_session", "session.update", "mic_state"])
         [session_open] = client.of_type("session_open")
         self.assertEqual(session_open["voice"], "default")

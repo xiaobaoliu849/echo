@@ -1,13 +1,13 @@
 """MOSS-Live (MOSI) realtime voice provider mixin.
 
-``wss://api.mosi.cn/v1/realtime?model=moss-live-1.0`` — a full-duplex model
+``wss://api.mosi.cn/v1/realtime?model=moss-live-1.1`` — a full-duplex model
 with its own ``action``-keyed JSON events and raw binary PCM frames (16 kHz
 up, 48 kHz down, no Base64). Bearer-key auth on the handshake.
 Docs: platform.moss.cn/en/docs/reference/moss-live
 
 Turn-taking, barge-in and backchannelling all run server-side; there is no
-voice or VAD option. The one thing the server needs from the client is
-playback progress: the assistant transcript is released in step with
+client-side VAD requirement. Select a voice with change_voice. The client
+must report playback progress: the assistant transcript is released in step with
 ``playback.chunk.completed`` acks, and a turn whose chunks are never acked is
 cut off with ``reason: playback_timeout`` (verified 2026-11-03). Echo's
 browser does not report playback, so ``_MossPlaybackClock`` acks each chunk
@@ -141,11 +141,10 @@ class MossRealtimeMixin:
     """MOSS-Live provider methods for RealtimeVoiceService."""
 
     def _resolve_moss_settings(self, model: str | None) -> dict[str, str]:
-        provider_settings = self.config.get_provider_settings("MOSS", model)
-        passed_model = model.strip() if (model and model.strip()) else ""
-        resolved_model = passed_model or provider_settings["model"].strip() or DEFAULT_MOSS_REALTIME_MODEL
-        if not resolved_model.startswith("moss-live"):
-            resolved_model = DEFAULT_MOSS_REALTIME_MODEL
+        resolved_model = DEFAULT_MOSS_REALTIME_MODEL
+        if model and model.strip() and model.strip() != resolved_model:
+            raise RuntimeError(f"Unsupported MOSS-Live model. Select {resolved_model}.")
+        provider_settings = self.config.get_provider_settings("MOSS", resolved_model)
         endpoint = provider_settings.get("realtime_base_url", "").strip() or DEFAULT_MOSS_REALTIME_WS_URL
         api_key = provider_settings.get("api_key", "").strip()
         if not api_key:
@@ -489,6 +488,11 @@ class MossRealtimeMixin:
                 event = json.loads(raw)
             except Exception:
                 continue
+            if event.get("action") == "session.closed":
+                return
+            if event.get("action") == "session.closing":
+                state["closing"] = True
+                continue
             await self._moss_dispatch(
                 websocket, moss_ws, event, state, playback,
                 memory_session=memory_session, recorder=recorder, interruption=interruption,
@@ -582,10 +586,17 @@ class MossRealtimeMixin:
                 try:
                     await self._run_duplex_tasks(client_task, moss_task)
                 finally:
-                    # MOSS bills until the socket closes; leaving the context
-                    # manager closes it.
                     playback_task.cancel()
                     await asyncio.gather(playback_task, return_exceptions=True)
+                # Both readers have stopped. Drain the final receipt on local hang-up.
+                if moss_task.cancelled():
+                    try:
+                        async with asyncio.timeout(5):
+                            if not state.get("closing"):
+                                await send_json({"action": "session.close"})
+                            await self._moss_await(moss_ws, "session.closed")
+                    except (TimeoutError, websockets.exceptions.ConnectionClosed, RuntimeError):
+                        logger.debug("MOSS session ended without a close receipt")
         except WebSocketDisconnect:
             return
         except websockets.exceptions.ConnectionClosedOK:

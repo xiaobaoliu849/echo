@@ -812,18 +812,18 @@ describe("VoiceCallSettingsPopover", () => {
     const onVoiceChange = vi.fn();
     renderPopover({
       voiceChatProvider: "MOSS",
-      voiceChatModel: "moss-live-1.0",
-      voiceChatModelOptions: ["moss-live-1.0"],
-      voiceChatRealtimeChoicesByProvider: [{ provider: "MOSS", models: ["moss-live-1.0"] }],
+      voiceChatModel: "moss-live-1.1",
+      voiceChatModelOptions: ["moss-live-1.1"],
+      voiceChatRealtimeChoicesByProvider: [{ provider: "MOSS", models: ["moss-live-1.1"] }],
       voiceChatVoice: "default",
-      voiceChatVoiceOptions: formatRealtimeVoiceOptions("MOSS", "zh-CN", "moss-live-1.0"),
+      voiceChatVoiceOptions: formatRealtimeVoiceOptions("MOSS", "zh-CN", "moss-live-1.1"),
       voiceChatAccent: "",
       onAccentChange,
       onVoiceChange,
     });
     openPanel();
     fireEvent.mouseEnter(screen.getByText("MOSS"));
-    fireEvent.mouseEnter(screen.getAllByText("moss-live-1.0").at(-1)!);
+    fireEvent.mouseEnter(screen.getAllByText("moss-live-1.1").at(-1)!);
 
     expect(screen.getByText(/Nuannuan/)).toBeInTheDocument();
     expect(screen.getByText(/Mumu/)).toBeInTheDocument();

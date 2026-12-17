@@ -163,7 +163,7 @@ describe("useVoiceChat", () => {
   it("starts MOSS calls with the Donald Trump voice and preserves explicit voice choices", async () => {
     const { result } = renderHook(() => useVoiceChat({
       formatErrorMessage: createFormatErrorMessageStub(), providerOptions: ["MOSS"],
-      preferredProvider: "MOSS", preferredModel: "moss-live-1.0",
+      preferredProvider: "MOSS", preferredModel: "moss-live-1.1",
     }));
     expect(result.current.voiceChatVoice).toBe("5e36ed14-b48a-5cb9-8c81-f61b00bab50e");
     await act(async () => { await result.current.onToggleRecording(); });
@@ -278,10 +278,10 @@ describe("useVoiceChat", () => {
   it("recovers one established MOSS call after a transport reset and preserves mute", async () => {
     const { result } = renderHook(() => useVoiceChat({
       formatErrorMessage: createFormatErrorMessageStub(),
-      providerOptions: ["MOSS"], preferredProvider: "MOSS", preferredModel: "moss-live-1.0",
+      providerOptions: ["MOSS"], preferredProvider: "MOSS", preferredModel: "moss-live-1.1",
     }));
     await act(async () => { await result.current.onToggleRecording(); });
-    const open = { type: "session_open", provider: "MOSS", model: "moss-live-1.0" };
+    const open = { type: "session_open", provider: "MOSS", model: "moss-live-1.1" };
     const drop = { type: "error", provider: "MOSS", code: "upstream_disconnected", message: "disconnected" };
     const first = FakeWebSocket.instances[0];
     act(() => { first.emitOpen(); first.emitMessage(open); });

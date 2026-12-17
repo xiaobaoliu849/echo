@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from .realtime_constants import DEFAULT_MOSS_REALTIME_MODEL
 from .config_loader import BackendConfig, DEFAULT_BASE_URLS, PROVIDER_KEY_MAP
 
 SETTINGS_PROVIDERS = tuple(PROVIDER_KEY_MAP.keys())
@@ -147,7 +148,7 @@ DEFAULT_SETTINGS_TEMPLATE: dict[str, Any] = {
         "Doubao": {"default": "doubao-realtime", "available": ["doubao-realtime"], "enabled": ["doubao-realtime"]},
         "Cartesia": {"default": "cartesia-realtime", "available": ["cartesia-realtime"], "enabled": ["cartesia-realtime"], "tts_default": "sonic-preview", "tts_available": ["sonic-preview", "sonic-3.5", "sonic-3"], "tts_enabled": ["sonic-preview", "sonic-3.5"]},
         "Gradium": {"default": "gradium-realtime", "available": ["gradium-realtime"], "enabled": ["gradium-realtime"], "tts_default": "default", "tts_available": ["default"], "tts_enabled": ["default"]},
-        "MOSS": {"default": "moss-live-1.0", "available": ["moss-live-1.0"], "enabled": ["moss-live-1.0"]},
+        "MOSS": {"default": DEFAULT_MOSS_REALTIME_MODEL, "available": [DEFAULT_MOSS_REALTIME_MODEL], "enabled": [DEFAULT_MOSS_REALTIME_MODEL]},
         "PersonaPlex": {"default": "personaplex-7b-v1-bnb-4bit", "available": ["personaplex-7b-v1-bnb-4bit"], "enabled": ["personaplex-7b-v1-bnb-4bit"]},
         "GLM4Voice": {"default": "glm-4-voice-9b", "available": ["glm-4-voice-9b"], "enabled": ["glm-4-voice-9b"]},
     },
@@ -267,6 +268,9 @@ class SettingsService:
         for provider, model_data in value.items():
             provider_name = str(provider).strip()
             if not provider_name:
+                continue
+            if provider_name == "MOSS":
+                normalized[provider_name] = copy.deepcopy(DEFAULT_SETTINGS_TEMPLATE["default_models"]["MOSS"])
                 continue
             if isinstance(model_data, str):
                 normalized[provider_name] = model_data.strip()
@@ -394,6 +398,8 @@ class SettingsService:
     def _build_settings_response(self, data: dict[str, Any]) -> dict[str, Any]:
         merged = copy.deepcopy(DEFAULT_SETTINGS_TEMPLATE)
         self._deep_merge(merged, data)
+        if isinstance(merged.get("default_models"), dict):
+            merged["default_models"]["MOSS"] = copy.deepcopy(DEFAULT_SETTINGS_TEMPLATE["default_models"]["MOSS"])
         memory_settings = merged.get("memory_settings", {})
         if isinstance(memory_settings, dict):
             canonical_memory_settings = copy.deepcopy(DEFAULT_SETTINGS_TEMPLATE["memory_settings"])

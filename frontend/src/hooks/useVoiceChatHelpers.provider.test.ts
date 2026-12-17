@@ -42,6 +42,13 @@ describe("Qwen Omni voice options", () => {
 // Doubao 403.
 // ---------------------------------------------------------------------------
 describe("resolveRealtimeProvider", () => {
+  it("offers only MOSS-Live 1.1 even with a stale saved catalog", () => {
+    const retired = "moss-live-retired";
+    expect(resolveRealtimeModelOptions("MOSS", {
+      MOSS: { defaultModel: retired, enabledModels: [retired], availableModels: [retired] },
+    })).toEqual(["moss-live-1.1"]);
+  });
+
   it("removes legacy Tavus model names from saved catalogs", () => {
     expect(resolveRealtimeModelOptions("Tavus", {
       Tavus: { defaultModel: "tavus-phoenix-2", enabledModels: ["tavus-phoenix-2"], availableModels: ["tavus-video-pal", "tavus-phoenix-2"] },

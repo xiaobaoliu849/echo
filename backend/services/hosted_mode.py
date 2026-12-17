@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from .realtime_constants import DEFAULT_MOSS_REALTIME_MODEL
 from .config_loader import BackendConfig
 
 # Routes an authenticated end user may call in hosted mode. Everything else
@@ -58,7 +59,7 @@ DEFAULT_HOSTED_PROVIDERS: dict[str, dict[str, Any]] = {
     },
     "DashScope": {"multiplier": 0.5, "models": ["qwen3.8-omni-flash-realtime"]},
     "Doubao": {"multiplier": 1.0, "models": ["doubao-realtime"]},
-    "MOSS": {"multiplier": 1.0, "models": ["moss-live-1.0"]},
+    "MOSS": {"multiplier": 1.0, "models": [DEFAULT_MOSS_REALTIME_MODEL]},
 }
 DEFAULT_IDLE_TIMEOUT_SECONDS = 60
 DEFAULT_LOW_BALANCE_WARNING_SECONDS = 300
@@ -131,7 +132,16 @@ def minutes_valid_days() -> int:
 def hosted_providers() -> dict[str, dict[str, Any]]:
     configured = _hosted_settings().get("providers")
     if isinstance(configured, dict) and configured:
-        return {str(k): v for k, v in configured.items() if isinstance(v, dict)}
+        providers = {str(k): v for k, v in configured.items() if isinstance(v, dict)}
+        if "MOSS" in providers:
+            entry = providers["MOSS"]
+            models = _allowed_models(entry)
+            # Never sell an unpriced replacement when the operator pinned an older model.
+            if models and DEFAULT_MOSS_REALTIME_MODEL not in models:
+                del providers["MOSS"]
+            else:
+                providers["MOSS"] = {**entry, "models": [DEFAULT_MOSS_REALTIME_MODEL]}
+        return providers
     return DEFAULT_HOSTED_PROVIDERS
 
 

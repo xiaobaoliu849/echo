@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from services.desktop_diagnostics_service import DesktopDiagnosticsService
+from services.realtime_constants import DEFAULT_MOSS_REALTIME_MODEL
 from services.config_loader import GOOGLE_INTERACTIONS_BASE_URL
 from services.settings_service import MASKED_SECRET, SettingsService
 
@@ -312,7 +313,7 @@ GRADIUM_MODEL_LIST_SUPPLEMENTS = [
     "default",
 ]
 MOSS_MODEL_LIST_SUPPLEMENTS = [
-    "moss-live-1.0",
+    DEFAULT_MOSS_REALTIME_MODEL,
 ]
 VERCEL_MODEL_LIST_SUPPLEMENTS = [
     "google/gemini-live-1",

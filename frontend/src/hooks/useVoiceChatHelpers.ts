@@ -117,7 +117,7 @@ export const DEFAULT_PERSONAPLEX_MODEL = "personaplex-7b-v1-bnb-4bit";
 export const DEFAULT_GLM4VOICE_MODEL = "glm-4-voice-9b";
 export const DEFAULT_CARTESIA_MODEL = "cartesia-realtime";
 export const DEFAULT_GRADIUM_MODEL = "gradium-realtime";
-export const DEFAULT_MOSS_MODEL = "moss-live-1.0";
+export const DEFAULT_MOSS_MODEL = "moss-live-1.1";
 // Mirrors DEFAULT_MOSS_REALTIME_VOICE in the backend.
 export const DEFAULT_MOSS_VOICE = "5e36ed14-b48a-5cb9-8c81-f61b00bab50e";
 export const MOSS_REALTIME_VOICES = [
@@ -851,7 +851,7 @@ export function isRealtimeVoiceModel(provider: string, model: string): boolean {
     return normalizedModel.includes("gradium");
   }
   if (normalizedProvider === MOSS_PROVIDER.toLowerCase()) {
-    return normalizedModel.startsWith("moss-live");
+    return model.trim() === DEFAULT_MOSS_MODEL;
   }
   if (normalizedProvider === VERCEL_PROVIDER.toLowerCase()) {
     // Gateway model ids are creator/model-name; realtime ones carry a

@@ -927,7 +927,7 @@ class CommunityClientTests(unittest.TestCase):
         offerings = [
             ("DashScope", "qwen3.8-omni-flash-realtime", "Tina"),
             ("Doubao", "doubao-realtime", "v1"),
-            ("MOSS", "moss-live-1.0", "5e36ed14-b48a-5cb9-8c81-f61b00bab50e"),
+            ("MOSS", "moss-live-1.1", "5e36ed14-b48a-5cb9-8c81-f61b00bab50e"),
         ]
         for provider, model, voice in offerings:
             with self.subTest(provider=provider):
