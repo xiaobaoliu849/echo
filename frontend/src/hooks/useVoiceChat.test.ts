@@ -2256,7 +2256,7 @@ describe("useVoiceChat", () => {
       preferredProvider: "Google", preferredModel: "gemini-3.8-live-avatar",
     }));
     expect(result.current.voiceChatProvider).toBe("AgentPlatform");
-    expect(result.current.voiceChatModel).toBe("gemini-4-live");
+    expect(result.current.voiceChatModel).toBe("gemini-live-1");
     expect(result.current.voiceChatLiveAvatar).toBe(true);
   });
 
@@ -2721,6 +2721,24 @@ describe("useVoiceChat", () => {
     expect(result.current.voiceChatProvider).toBe("Doubao");
     expect(result.current.voiceChatModel).toBe("doubao-realtime");
     expect(result.current.voiceChatVoice).toBe("zh_female_vv_jupiter_bigtts");
+  });
+
+  it("keeps Duplex text out of the timeline and avoids starting a microphone session", async () => {
+    const formatErrorMessage = createFormatErrorMessageStub();
+    const { result } = renderHook(() => useVoiceChat({
+      formatErrorMessage,
+      providerOptions: ["Google"],
+      preferredProvider: "Google",
+      preferredModel: "gemini-live-duplex-1",
+      providerModelCatalog: {},
+    }));
+    await act(async () => {
+      await result.current.startRecordingWithInitialPrompt("draft");
+      expect(result.current.sendTextMessage("draft")).toBe(false);
+    });
+    expect(result.current.voiceChatError).toContain("Duplex");
+    expect(result.current.voiceChatMessages).toHaveLength(0);
+    expect(FakeWebSocket.instances).toHaveLength(0);
   });
 
   it("sends text and image attachments over websocket and updates conversation messages", async () => {

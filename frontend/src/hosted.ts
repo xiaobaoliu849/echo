@@ -40,6 +40,8 @@ export function formatRemainingMinutes(seconds: number): string {
 
 /** Display names for the models sold on the hosted server. */
 export const HOSTED_MODEL_LABELS: Record<string, string> = {
+  "google/gemini-live-1": "Gemini Live 1",
+  "google/gemini-live-duplex-1": "Gemini Live 全双工",
   "google/gemini-3.8-live": "Gemini 3.8 Live",
   "google/gemini-3.8-live-extended-thinking": "Gemini 3.8 Live（深度思考）",
   "qwen3.8-omni-flash-realtime": "通义千问 Omni",

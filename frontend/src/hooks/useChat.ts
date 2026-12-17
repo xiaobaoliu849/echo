@@ -97,10 +97,20 @@ export function formatModelHint(provider: string, model: string, t: (zh: string,
     return t("MOSS-Live 全双工", "MOSS-Live full-duplex");
   }
   if (normalizedProv === "vercel") {
-    if (model.toLowerCase().includes("extended-thinking")) {
+    const lowerVercelModel = model.toLowerCase();
+    if (lowerVercelModel.includes("live-duplex")) {
+      return t("Gemini Live 全双工", "Gemini Live Duplex 1");
+    }
+    if (lowerVercelModel.includes("gemini-live-1")) {
+      return t("Gemini Live 1 旗舰实时", "Gemini Live 1");
+    }
+    if (lowerVercelModel.includes("4-live")) {
+      return t("Gemini 4 极速实时", "Gemini 4 Live");
+    }
+    if (lowerVercelModel.includes("extended-thinking")) {
       return t("Gemini 3.8 深度思考实时", "Gemini 3.8 Extended Thinking");
     }
-    if (model.toLowerCase().includes("gemini")) {
+    if (lowerVercelModel.includes("gemini")) {
       return t("Gemini 3.8 极速实时", "Gemini 3.8 Live");
     }
     return t("Vercel Gateway 实时语音", "Vercel Gateway realtime");
@@ -118,11 +128,20 @@ export function formatModelHint(provider: string, model: string, t: (zh: string,
   if (normalized.startsWith("projects/") || normalized.startsWith("endpoints/")) {
     return t("专属自部署 Endpoint", "Self-deployed Endpoint");
   }
+  if (normalized.includes("live-duplex")) {
+    return t("Gemini Live 全双工", "Gemini Live Duplex 1");
+  }
+  if (normalized.includes("gemini-live-1")) {
+    return t("Gemini Live 1 旗舰实时", "Gemini Live 1");
+  }
+  if (normalized.includes("transcribe-live")) {
+    return t("实时语音转写", "Live transcribe");
+  }
   if (normalized.includes("extended-thinking")) {
     return t("Gemini 3.8 深度思考实时", "Gemini 3.8 Extended Thinking");
   }
   if (normalized.includes("avatar")) {
-    return t("Gemini 4 实时视频分身", "Gemini 4 Live Avatar");
+    return t("Gemini Live 实时视频分身", "Gemini Live Avatar");
   }
   if (normalized.includes("live-translate") || normalized.includes("livetranslate")) {
     return t("实时翻译", "Live translate");

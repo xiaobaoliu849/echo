@@ -71,6 +71,7 @@ import {
   formatRealtimeVoiceOptions,
   getAudioContextCtor,
   isLiveTranslateModel,
+  isGoogleDuplexModel,
   isQwenAudio31Model,
   isQwenAudioModel,
   isRealtimeVoiceModel,
@@ -166,7 +167,12 @@ export default function useVoiceChat({
   );
 
   const initialProvider = resolveRealtimeProvider(preferredProvider, resolvedProviders);
-  const initialModel = resolveDefaultModel(initialProvider, providerModelCatalog);
+  // The selection sync effect only sees subsequent changes. Honor a saved
+  // voice selection on first mount when the provider still offers it.
+  const initialModel = preferredProvider === initialProvider && preferredModel &&
+    resolveRealtimeModelOptions(initialProvider, providerModelCatalog).includes(preferredModel)
+    ? preferredModel
+    : resolveDefaultModel(initialProvider, providerModelCatalog);
   const [voiceChatProvider, setVoiceChatProvider] = useState(initialProvider);
   const [voiceChatModel, setVoiceChatModel] = useState(initialModel);
   const [voiceChatAvatarEnabled, setVoiceChatAvatarEnabled] = useState(false);
@@ -492,7 +498,7 @@ export default function useVoiceChat({
       // Recover persisted choices from the old fictitious AI Studio model.
       hasExplicitVoiceSelectionRef.current = true;
       setVoiceChatProvider(AGENT_PLATFORM_PROVIDER);
-      setVoiceChatModel("gemini-4-live");
+      setVoiceChatModel("gemini-live-1");
       setVoiceChatAvatarEnabled(true);
       return;
     }
@@ -2511,7 +2517,16 @@ export default function useVoiceChat({
     return next;
   }, [voiceChatMessages, voiceChatTranscript, voiceChatTranscriptIsInterim, voiceChatReply]);
 
+  const duplexInputError = t(
+    "Gemini Live Duplex 1 不支持文字或附件，请使用麦克风通话。草稿已保留。",
+    "Gemini Live Duplex 1 does not accept typed messages or attachments. Use the microphone to talk. Your draft stays in the composer.",
+  );
+
   const sendTextMessage = useCallback((text: string, attachments: ChatAttachment[] = []): boolean => {
+    if (isGoogleDuplexModel(voiceChatModel)) {
+      setVoiceChatError(duplexInputError);
+      return false;
+    }
     const ws = websocketRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       return false;
@@ -2563,16 +2578,20 @@ export default function useVoiceChat({
     setVoiceChatReply("");
     setVoiceChatStatus(t("已发送输入，等待回复…", "Message sent, waiting for reply…"));
     return true;
-  }, [t]);
+  }, [t, voiceChatModel, duplexInputError]);
 
   // Keep the stable composer callback, but start with the latest model, face,
   // voice and accent instead of the values captured on the first render.
   const startSessionRef = useRef(startSession);
   startSessionRef.current = startSession;
   const startRecordingWithInitialPrompt = useCallback(async (prompt: string, attachments: ChatAttachment[] = []) => {
+    if (isGoogleDuplexModel(voiceChatModel)) {
+      setVoiceChatError(duplexInputError);
+      return;
+    }
     pendingInitialPromptRef.current = { prompt, attachments };
     await startSessionRef.current();
-  }, []);
+  }, [voiceChatModel, duplexInputError]);
 
   const recallMemory = useCallback((query: string): boolean => {
     const ws = websocketRef.current;

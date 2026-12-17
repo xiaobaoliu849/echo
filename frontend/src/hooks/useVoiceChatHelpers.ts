@@ -68,23 +68,33 @@ export const MOSS_PROVIDER = "MOSS";
 export const STEPFUN_PROVIDER = "StepFun";
 export const VERCEL_PROVIDER = "Vercel";
 export const TAVUS_PROVIDER = "Tavus";
+export const GOOGLE_LIVE_1_MODEL = "gemini-live-1";
+export const GOOGLE_LIVE_DUPLEX_1_MODEL = "gemini-live-duplex-1";
 export const GOOGLE_4_LIVE_MODEL = "gemini-4-live";
 export const GOOGLE_3_8_LIVE_MODEL = "gemini-3.8-live";
 export const GOOGLE_3_8_LIVE_THINKING_MODEL = "gemini-3.8-live-extended-thinking";
 // Legacy UI alias; never send this as a Google model ID.
 export const GOOGLE_3_8_LIVE_AVATAR_MODEL = "gemini-3.8-live-avatar";
+export function isGoogleDuplexModel(model?: string): boolean {
+  const leaf = (model || "").trim().toLowerCase().split("/").pop() ?? "";
+  return leaf === GOOGLE_LIVE_DUPLEX_1_MODEL || leaf.includes("live-duplex");
+}
 export function supportsLiveAvatar(provider: string, model: string): boolean {
   const leaf = model.split("/").pop();
   return ["agentplatform", "vertexai"].includes(provider.toLowerCase()) &&
-    (leaf === GOOGLE_4_LIVE_MODEL || leaf === GOOGLE_3_8_LIVE_MODEL);
+    !isGoogleDuplexModel(model) &&
+    (leaf === GOOGLE_LIVE_1_MODEL || leaf === GOOGLE_4_LIVE_MODEL || leaf === GOOGLE_3_8_LIVE_MODEL);
 }
+export const VERCEL_GEMINI_LIVE_1 = "google/gemini-live-1";
+export const VERCEL_GEMINI_LIVE_DUPLEX_1 = "google/gemini-live-duplex-1";
 export const VERCEL_GEMINI_3_8_LIVE = "google/gemini-3.8-live";
 export const VERCEL_GEMINI_3_8_LIVE_THINKING = "google/gemini-3.8-live-extended-thinking";
 export const GOOGLE_FLASH_LIVE_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025";
 export const GOOGLE_LIVE_TRANSLATE_MODEL = "gemini-4-live-translate";
+export const GOOGLE_TRANSCRIBE_LIVE_1_MODEL = "gemini-transcribe-live-1";
 export const AGENT_PLATFORM_FLASH_LIVE_MODEL = "gemini-live-2.5-flash-native-audio";
-export const DEFAULT_GOOGLE_MODEL = GOOGLE_4_LIVE_MODEL;
-export const DEFAULT_AGENT_PLATFORM_MODEL = GOOGLE_4_LIVE_MODEL;
+export const DEFAULT_GOOGLE_MODEL = GOOGLE_LIVE_1_MODEL;
+export const DEFAULT_AGENT_PLATFORM_MODEL = GOOGLE_LIVE_1_MODEL;
 
 // 旧 provider key → canonical key（后端同样接受旧 key，前端边界处归一化）。
 const LEGACY_PROVIDER_ALIASES: Record<string, string> = {
@@ -859,6 +869,7 @@ export function isRealtimeVoiceModel(provider: string, model: string): boolean {
   if (normalizedProvider === GOOGLE_PROVIDER.toLowerCase() ||
       normalizedProvider === AGENT_PLATFORM_PROVIDER.toLowerCase() ||
       normalizedProvider === "vertexai") {
+    if (isGoogleDuplexModel(normalizedModel)) return normalizedProvider === "google";
     return (
       SUPPORTED_GOOGLE_REALTIME_MODEL_PATTERNS.some((item) => normalizedModel.includes(item)) ||
       normalizedModel.startsWith("projects/") ||
@@ -958,13 +969,17 @@ export function resolveRealtimeModelOptions(
     : resolveRealtimeFallbackModel(provider);
   const googleBuiltIns = provider === GOOGLE_PROVIDER
     ? [
+        GOOGLE_LIVE_1_MODEL,
+        GOOGLE_LIVE_DUPLEX_1_MODEL,
         GOOGLE_4_LIVE_MODEL,
         GOOGLE_LIVE_TRANSLATE_MODEL,
-        "gemini-3.5-transcribe-live",
+        GOOGLE_TRANSCRIBE_LIVE_1_MODEL,
       ]
     : [];
   const agentPlatformBuiltIns = provider === AGENT_PLATFORM_PROVIDER
     ? [
+        GOOGLE_LIVE_1_MODEL,
+        GOOGLE_3_8_LIVE_MODEL,
         GOOGLE_4_LIVE_MODEL,
         GOOGLE_LIVE_TRANSLATE_MODEL,
         "gemini-3.5-transcribe-live",
@@ -1008,6 +1023,8 @@ export function resolveRealtimeModelOptions(
     : [];
   const vercelBuiltIns = provider === VERCEL_PROVIDER
     ? [
+        VERCEL_GEMINI_LIVE_1,
+        VERCEL_GEMINI_LIVE_DUPLEX_1,
         "google/gemini-3.8-live",
         "google/gemini-3.8-live-extended-thinking",
         DEFAULT_VERCEL_MODEL,

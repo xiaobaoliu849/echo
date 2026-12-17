@@ -140,11 +140,18 @@ export type RealtimeAsrModel = {
 
 export const REALTIME_ASR_MODELS: RealtimeAsrModel[] = [
   {
+    id: "gemini-transcribe-live-1",
+    zh: "Google Gemini Transcribe Live 1（推荐）",
+    en: "Google Gemini Transcribe Live 1 (Recommended)",
+    noteZh: "Google 最新正式版实时流式转写，低延迟高准确率，支持 88+ 语种智能识别与语气词过滤。",
+    noteEn: "Google's latest GA low-latency streaming transcription with 88+ languages and smart formatting.",
+  },
+  {
     id: "gemini-3.5-transcribe-live",
-    zh: "Google Gemini 3.5 Transcribe Live（推荐）",
-    en: "Google Gemini 3.5 Transcribe Live (Recommended)",
-    noteZh: "Google 最新实时流式转写，低延迟高准确率，支持 85+ 语种智能识别与语气词过滤。",
-    noteEn: "Google's latest low-latency streaming transcription with 85+ languages and smart formatting.",
+    zh: "Google Gemini 3.5 Transcribe Live",
+    en: "Google Gemini 3.5 Transcribe Live",
+    noteZh: "Google 实时流式转写，支持 85+ 语种智能识别与语气词过滤。",
+    noteEn: "Google streaming transcription with 85+ languages and smart formatting.",
   },
   {
     id: "qwen-audio-3.1-asr-flash-message",
@@ -202,6 +209,7 @@ export const ASR_ENGINE_PROVIDER_MAP: Record<string, { providerName: string; key
   "qwen-legacy": { providerName: "DashScope", keyField: "dashscope_api_key", labelZh: "阿里云 DashScope", labelEn: "Alibaba DashScope" },
   "qwen-audio-filetrans": { providerName: "DashScope", keyField: "dashscope_api_key", labelZh: "阿里云 DashScope", labelEn: "Alibaba DashScope" },
   "qwen-filetrans": { providerName: "DashScope", keyField: "dashscope_api_key", labelZh: "阿里云 DashScope", labelEn: "Alibaba DashScope" },
+  "gemini-transcribe-live-1": { providerName: "Google", keyField: "google_api_key", labelZh: "Google Gemini", labelEn: "Google Gemini" },
   "gemini-3.5-transcribe-live": { providerName: "Google", keyField: "google_api_key", labelZh: "Google Gemini", labelEn: "Google Gemini" },
   "qwen-audio-3.1-asr-flash-message": { providerName: "DashScope", keyField: "dashscope_api_key", labelZh: "阿里云 DashScope", labelEn: "Alibaba DashScope" },
   "qwen-audio-3.0-asr-flash-streaming": { providerName: "DashScope", keyField: "dashscope_api_key", labelZh: "阿里云 DashScope", labelEn: "Alibaba DashScope" },
@@ -219,7 +227,7 @@ export function isAsrEngineConfigured(engineId: string, settingsObj?: Record<str
     const val = keys[field] ?? settingsObj[field];
     return typeof val === "string" ? val.trim().length > 0 : Boolean(val);
   };
-  if (engineId === "google" || engineId === "gemini-3.5-transcribe-live") {
+  if (engineId === "google" || engineId === "gemini-transcribe-live-1" || engineId === "gemini-3.5-transcribe-live") {
     return hasKey("google_api_key") || hasKey("vertex_api_key");
   }
   const target = ASR_ENGINE_PROVIDER_MAP[engineId];

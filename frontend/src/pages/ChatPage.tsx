@@ -8,6 +8,7 @@ import LiveAvatarPlayer from "../components/LiveAvatarPlayer";
 import AvatarTranscriptPanel from "../components/AvatarTranscriptPanel";
 import MarkdownContent from "../components/chat/MarkdownContent";
 import CoachFeedbackCard, { type CoachSaveHandler } from "../components/chat/CoachFeedbackCard";
+import { isGoogleDuplexModel } from "../hooks/useVoiceChatHelpers";
 import { isVoiceRealtimeModel, type UseChatResult } from "../hooks/useChat";
 import type { UseVoiceChatResult } from "../hooks/useVoiceChat";
 import type { UseSettingsResult } from "../hooks/useSettings";
@@ -857,11 +858,12 @@ export default function ChatPage({
     if (!userText && attachments.length === 0) return;
 
     if (isVoiceActive) {
-      voiceChat.sendTextMessage(userText, attachments);
+      if (!voiceChat.sendTextMessage(userText, attachments)) return;
       chat.onInputChange("");
       chat.clearChatAttachments();
     } else if (isVoiceRealtimeModel(chat.chatProvider, chat.chatModel)) {
       voiceChat.startRecordingWithInitialPrompt(userText, attachments);
+      if (isGoogleDuplexModel(voiceChat.voiceChatModel)) return;
       chat.onInputChange("");
       chat.clearChatAttachments();
     } else {

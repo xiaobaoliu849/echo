@@ -39,10 +39,19 @@ describe("Live screen sharing lifecycle", () => {
   afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
   it.each(["Google", "AgentPlatform", "VertexAI"])("allows ordinary and avatar input on %s", provider => {
+    expect(supportsLiveScreenShare(provider, "gemini-live-1")).toBe(true);
+    expect(supportsLiveScreenShare(provider, "gemini-4-live")).toBe(true);
     expect(supportsLiveScreenShare(provider, "gemini-3.8-live")).toBe(true);
+    expect(supportsLiveScreenShare(provider, "gemini-4-live-translate")).toBe(false);
     expect(supportsLiveScreenShare(provider, "gemini-3.5-live-translate-preview")).toBe(false);
   });
+  it("allows gemini-live-duplex-1 screen sharing on direct Google API only", () => {
+    expect(supportsLiveScreenShare("Google", "gemini-live-duplex-1")).toBe(true);
+    expect(supportsLiveScreenShare("AgentPlatform", "gemini-live-duplex-1")).toBe(false);
+    expect(supportsLiveScreenShare("Vercel", "google/gemini-live-duplex-1")).toBe(false);
+  });
   it("keeps unsupported gateway and private-thinking models disabled", () => {
+    expect(supportsLiveScreenShare("Vercel", "google/gemini-live-1")).toBe(false);
     expect(supportsLiveScreenShare("Vercel", "google/gemini-3.8-live")).toBe(false);
     expect(supportsLiveScreenShare("Google", "gemini-3.8-live-extended-thinking")).toBe(false);
   });
